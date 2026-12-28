@@ -928,6 +928,7 @@
         </div>
       </div>
       <div class="chat-header-right">
+        <span id="student-conn-chip" class="status-chip" title="실시간 다기기 연결 상태">🟢 실시간</span>
         <span id="student-count-chip" class="status-chip">1/4명 접속 중</span>
         <button id="btn-leave-room" class="btn-secondary btn-xs" style="background:rgba(255,255,255,0.2);color:#fff;">나가기</button>
       </div>
@@ -1105,13 +1106,17 @@
       </div>
 
       <div class="settings-section">
-        <h3>1. Firebase Realtime Database 연동 (다기기 실시간 동기화)</h3>
+        <h3>1. 다기기 실시간 동기화 설정 (기본 자동 연결 지원)</h3>
         <div class="form-group" style="margin-bottom:10px;">
-          <label for="cfg-firebase-url" style="font-size:13px;">Firebase Realtime Database URL</label>
-          <input type="url" id="cfg-firebase-url" placeholder="https://프로젝트ID-default-rtdb.asia-southeast1.firebasedatabase.app" />
+          <label for="cfg-class-code" style="font-size:13px;">학급 구분 코드 (선택 · 다른 반과 같은 주소를 동시에 쓸 때만 입력)</label>
+          <input type="text" id="cfg-class-code" maxlength="30" placeholder="비워 두면 기본 채널로 모든 기기가 즉시 연결됩니다 (예: 4학년5반)" autocomplete="off" />
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="cfg-firebase-url" style="font-size:13px;">전용 Firebase Realtime Database URL (선택)</label>
+          <input type="url" id="cfg-firebase-url" placeholder="비워 두어도 기본 실시간 다기기 서버로 자동 연결됩니다" />
           <div class="help-text">
-            • 비워 두면 같은 브라우저의 여러 탭에서 테스트할 수 있는 <strong>로컬 데모 모드</strong>로 동작합니다.<br />
-            • 학교 방화벽에서 Firebase SDK CDN이 차단되어도 자동으로 <strong>REST 실시간 폴링 모드</strong>로 전환되어 정상 작동합니다.
+            • <strong>비워 두어도</strong> 별도 설정 없이 모든 기기(태블릿·PC·스마트폰)가 <strong>기본 실시간 다기기 서버</strong>로 즉시 함께 연결됩니다.<br />
+            • 학교 전용 Firebase DB를 직접 운영하고 싶을 때만 URL을 입력하세요. (CDN 차단 시 REST 폴링 자동 우회)
           </div>
         </div>
       </div>
@@ -1145,7 +1150,7 @@
       </div>
 
       <div class="modal-actions">
-        <button id="btn-reset-demo-mode" class="btn-secondary">데모 모드로 전환</button>
+        <button id="btn-reset-demo-mode" class="btn-secondary">기본 자동 연결로 초기화</button>
         <button id="btn-save-settings" class="btn-primary">설정 저장 및 적용</button>
       </div>
     </div>
@@ -1192,13 +1197,17 @@
         <button id="btn-close-student-db" class="modal-close-btn" aria-label="닫기">✕</button>
       </div>
       <div class="form-group">
-        <label for="student-db-url-input">선생님이 안내한 Firebase Database URL</label>
-        <input type="url" id="student-db-url-input" placeholder="https://프로젝트ID-default-rtdb.asia-southeast1.firebasedatabase.app" />
-        <div class="help-text">선생님이 나눠 준 QR코드나 모둠 링크로 접속하면 자동으로 연결되므로 평소에는 입력하지 않아도 됩니다.</div>
+        <label for="student-class-code-input">학급 구분 코드 (선생님이 안내했을 때만 입력)</label>
+        <input type="text" id="student-class-code-input" maxlength="30" placeholder="비워 두면 기본 학급 채널에 자동 연결됩니다" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <label for="student-db-url-input">전용 Firebase Database URL (선택)</label>
+        <input type="url" id="student-db-url-input" placeholder="비워 두면 기본 실시간 서버로 자동 연결됩니다" />
+        <div class="help-text">별도 입력 없이 기본 웹 주소로 접속해도 모든 친구와 자동으로 연결됩니다. 선생님이 별도 코드나 서버 주소를 안내했을 때만 입력해 주세요.</div>
       </div>
       <div class="modal-actions">
-        <button id="btn-clear-student-db" class="btn-secondary">연결 해제(데모)</button>
-        <button id="btn-save-student-db" class="btn-primary">연결하기</button>
+        <button id="btn-clear-student-db" class="btn-secondary">기본 자동 연결로 초기화</button>
+        <button id="btn-save-student-db" class="btn-primary">적용하기</button>
       </div>
     </div>
   </div>
@@ -1215,25 +1224,33 @@
     const MAX_MEMBERS_PER_ROOM = 4;
     const MAX_MSG_LENGTH = 150;
     const SEND_COOLDOWN_MS = 2000;
-    const MEMBER_TIMEOUT_MS = 35000;
-    const HEARTBEAT_INTERVAL_MS = 10000;
+    const MEMBER_TIMEOUT_MS = 45000;
+    const HEARTBEAT_INTERVAL_MS = 8000;
     const REST_POLL_INTERVAL_MS = 2500;
     const DEFAULT_TOPIC = "우리 반 모두가 행복해지는 온라인 대화 약속 정하기";
     const ROOM_COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
     const VALID_RULE_CATEGORIES = ["신조어", "비속어", "줄임말", "예절에 어긋난 말"];
+    const MESH_BROKERS = [
+      "wss://api.sondahub.com/mqtt",
+      "wss://broker.emqx.io:8084/mqtt",
+      "wss://broker.hivemq.com:8884/mqtt"
+    ];
 
     const STORAGE_KEYS = {
       FIREBASE_URL: "bm_chat_firebase_url_v1",
+      CLASS_CODE: "bm_chat_class_code_v1",
       GEMINI_KEY: "bm_chat_teacher_gemini_key_v1",
       GEMINI_MODEL: "bm_chat_teacher_gemini_model_v1",
       TEACHER_PW_HASH: "bm_chat_teacher_pw_hash_v1",
       DEMO_DB: "bm_chat_demo_db_v1",
+      MESH_CACHE_PREFIX: "bm_chat_mesh_cache_v2_",
       STUDENT_NAME: "bm_chat_student_name_v1"
     };
 
     const SESSION_KEYS = {
       TEACHER_AUTH: "bm_chat_teacher_authed_v1",
-      CLIENT_ID: "bm_chat_client_id_v1"
+      CLIENT_ID: "bm_chat_client_id_v1",
+      LAST_MEMBER: "bm_chat_last_member_v2"
     };
 
     const memLocal = new Map();
@@ -1312,15 +1329,173 @@
     }
 
     /* =========================================================================
-       3. 유틸리티 함수 (XSS 차단, 해시, 시간, CSV 수식 주입 방어)
+       3. 유틸리티 함수 (XSS 차단, 해시, 암호화, 탭 고유 ID, 시간, CSV 방어)
        ========================================================================= */
-    function getClientId() {
-      let id = SafeStorage.getSession(SESSION_KEYS.CLIENT_ID);
-      if (!id) {
-        id = "c_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
-        SafeStorage.setSession(SESSION_KEYS.CLIENT_ID, id);
+    function randomBytes(len) {
+      const out = new Uint8Array(len);
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        window.crypto.getRandomValues(out);
+      } else {
+        for (let i = 0; i < len; i++) out[i] = Math.floor(Math.random() * 256);
       }
-      return id;
+      return out;
+    }
+
+    function bytesToHex(bytes) {
+      let s = "";
+      for (let i = 0; i < bytes.length; i++) s += bytes[i].toString(16).padStart(2, "0");
+      return s;
+    }
+
+    // 탭 복제(Duplicate Tab) 시 sessionStorage 복사로 인한 참가자 덮어쓰기 버그 원천 방지:
+    // 각 브라우저 탭/창 인스턴스마다 고유한 메모리 기반 클라이언트 ID를 즉시 발급합니다.
+    const PAGE_CLIENT_ID = "c_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(5));
+
+    function getClientId() {
+      return PAGE_CLIENT_ID;
+    }
+
+    function normalizeClassCode(code) {
+      return String(code || "").trim().replace(/\s+/g, " ").slice(0, 30);
+    }
+
+    function getCanonicalAppOriginPath() {
+      if (!window.location || window.location.protocol === "file:") {
+        return "bareunmal_sns1_default_channel";
+      }
+      const host = String(window.location.host || "bareunmal_local").toLowerCase();
+      let path = String(window.location.pathname || "/").toLowerCase();
+      path = path.replace(/\/index\.html?$/, "/").replace(/\/+$/, "");
+      return `${host}${path}`;
+    }
+
+    // FIPS 180-4 표준 SHA-256 (HTTPS / 로컬 네트워크 HTTP / file:// 전 환경 동일 해시 보장)
+    const SHA256_K = new Uint32Array([
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ]);
+
+    function sha256Bytes(inputBytes) {
+      const msg = inputBytes instanceof Uint8Array ? inputBytes : new TextEncoder().encode(String(inputBytes));
+      const bitLenHi = Math.floor((msg.length * 8) / 0x100000000);
+      const bitLenLo = (msg.length * 8) >>> 0;
+      const padLen = ((msg.length + 9 + 63) & ~63);
+      const buf = new Uint8Array(padLen);
+      buf.set(msg);
+      buf[msg.length] = 0x80;
+      const dv = new DataView(buf.buffer);
+      dv.setUint32(padLen - 8, bitLenHi, false);
+      dv.setUint32(padLen - 4, bitLenLo, false);
+
+      let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+      let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+      const w = new Uint32Array(64);
+
+      for (let off = 0; off < padLen; off += 64) {
+        for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const v15 = w[i - 15], v2 = w[i - 2];
+          const s0 = ((v15 >>> 7) | (v15 << 25)) ^ ((v15 >>> 18) | (v15 << 14)) ^ (v15 >>> 3);
+          const s1 = ((v2 >>> 17) | (v2 << 15)) ^ ((v2 >>> 19) | (v2 << 13)) ^ (v2 >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+        for (let i = 0; i < 64; i++) {
+          const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+          const ch = (e & f) ^ ((~e) & g);
+          const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+          const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+      }
+
+      const out = new Uint8Array(32);
+      const odv = new DataView(out.buffer);
+      odv.setUint32(0, h0, false); odv.setUint32(4, h1, false);
+      odv.setUint32(8, h2, false); odv.setUint32(12, h3, false);
+      odv.setUint32(16, h4, false); odv.setUint32(20, h5, false);
+      odv.setUint32(24, h6, false); odv.setUint32(28, h7, false);
+      return out;
+    }
+
+    function sha256Hex(str) {
+      return bytesToHex(sha256Bytes(new TextEncoder().encode(String(str))));
+    }
+
+    // 공용 웹소켓 브로커 경유 시 학생 학번·이름·대화 내용 보호를 위한 256비트 인증 스트림 암호화
+    function createChannelCipher(channelSeed) {
+      const encKey = sha256Bytes("enc::" + channelSeed);
+      const macKey = sha256Bytes("mac::" + channelSeed);
+      const te = new TextEncoder();
+      const td = new TextDecoder();
+
+      function xorStream(data, nonce) {
+        const out = new Uint8Array(data.length);
+        const blockInput = new Uint8Array(32 + 12 + 4);
+        blockInput.set(encKey, 0);
+        blockInput.set(nonce, 32);
+        const dv = new DataView(blockInput.buffer);
+        let counter = 0;
+        for (let off = 0; off < data.length; off += 32) {
+          dv.setUint32(44, counter++, false);
+          const ks = sha256Bytes(blockInput);
+          const end = Math.min(32, data.length - off);
+          for (let i = 0; i < end; i++) out[off + i] = data[off + i] ^ ks[i];
+        }
+        return out;
+      }
+
+      function computeTag(nonce, cipherBytes) {
+        const macInput = new Uint8Array(32 + 12 + cipherBytes.length);
+        macInput.set(macKey, 0);
+        macInput.set(nonce, 32);
+        macInput.set(cipherBytes, 44);
+        return sha256Bytes(macInput).subarray(0, 12);
+      }
+
+      return {
+        encryptJson(obj) {
+          const plain = te.encode(JSON.stringify(obj));
+          const nonce = randomBytes(12);
+          const cipher = xorStream(plain, nonce);
+          const tag = computeTag(nonce, cipher);
+          const frame = new Uint8Array(2 + 12 + 12 + cipher.length);
+          frame[0] = 0x42; // 'B'
+          frame[1] = 0x32; // '2'
+          frame.set(nonce, 2);
+          frame.set(tag, 14);
+          frame.set(cipher, 26);
+          return frame;
+        },
+        decryptJson(frameBytes) {
+          if (!frameBytes || frameBytes.length < 27) return null;
+          if (frameBytes[0] !== 0x42 || frameBytes[1] !== 0x32) return null;
+          const nonce = frameBytes.subarray(2, 14);
+          const tag = frameBytes.subarray(14, 26);
+          const cipher = frameBytes.subarray(26);
+          const expected = computeTag(nonce, cipher);
+          let diff = 0;
+          for (let i = 0; i < 12; i++) diff |= (tag[i] ^ expected[i]);
+          if (diff !== 0) return null;
+          const plain = xorStream(cipher, nonce);
+          try {
+            return JSON.parse(td.decode(plain));
+          } catch {
+            return null;
+          }
+        }
+      };
     }
 
     function createEl(tag, options = {}) {
@@ -1948,7 +2123,10 @@
     }
 
     /* =========================================================================
-       6. 통합 데이터 저장소 (Firebase SDK -> REST API 폴백 -> 로컬 데모 모드)
+       6. 통합 실시간 데이터 저장소
+          - 기본값: 무설정 다중 브로커 암호화 웹소켓 메시 (443 표준 포트 포함 3중 중계)
+          - 선택값: 전용 Firebase Realtime Database (SDK -> REST 자동 우회)
+          - 오프라인 폴백: 동일 브라우저 로컬 모드 (BroadcastChannel / localStorage)
        ========================================================================= */
     function createEmptyState() {
       const rooms = {};
@@ -1956,6 +2134,8 @@
         rooms["room_" + i] = {
           locked: false,
           notice: "",
+          metaRev: 0,
+          clearRev: 0,
           blockedCount: 0,
           members: {},
           messages: {},
@@ -1967,46 +2147,317 @@
           topic: DEFAULT_TOPIC,
           globalLocked: false,
           globalNotice: "",
+          rev: 0,
           aiRelayLastSeen: 0
         },
+        customRulesRev: 0,
         customRules: {},
         rooms
       };
     }
 
+    function ensurePlainObject(val) {
+      return (val && typeof val === "object" && !Array.isArray(val)) ? Object.assign({}, val) : {};
+    }
+
     function mergeRawState(raw) {
       const base = createEmptyState();
       if (!raw || typeof raw !== "object") return base;
-      base.settings = Object.assign(base.settings, raw.settings || {});
-      if (raw.customRules && typeof raw.customRules === "object") {
-        base.customRules = Object.assign({}, raw.customRules);
+      if (raw.settings && typeof raw.settings === "object") {
+        base.settings = Object.assign(base.settings, raw.settings);
       }
+      base.customRulesRev = Number(raw.customRulesRev) || 0;
+      base.customRules = ensurePlainObject(raw.customRules);
       for (let i = 1; i <= ROOM_COUNT; i++) {
         const key = "room_" + i;
-        if (raw.rooms && raw.rooms[key]) {
-          base.rooms[key] = Object.assign(base.rooms[key], raw.rooms[key]);
+        const src = raw.rooms && raw.rooms[key];
+        if (src && typeof src === "object") {
+          const target = base.rooms[key];
+          target.locked = Boolean(src.locked);
+          target.notice = typeof src.notice === "string" ? src.notice : "";
+          target.metaRev = Number(src.metaRev) || 0;
+          target.clearRev = Number(src.clearRev) || 0;
+          target.members = ensurePlainObject(src.members);
+          target.messages = ensurePlainObject(src.messages);
+          target.blockedLogs = ensurePlainObject(src.blockedLogs);
+          const logKeys = Object.keys(target.blockedLogs).length;
+          target.blockedCount = Math.max(Number(src.blockedCount) || 0, logKeys);
         }
       }
       return base;
     }
 
+    // 외부 CDN 의존성이 전혀 없는 순수 브라우저 WebSocket 기반 MQTT v3.1.1 경량 클라이언트
+    function createMiniMqttClient(wsUrl, subTopicFilter, handlers) {
+      const te = new TextEncoder();
+      const td = new TextDecoder();
+      let ws = null;
+      let active = true;
+      let ready = false;
+      let pingTimer = null;
+      let reconnectTimer = null;
+      let attempt = 0;
+      let rxBuf = new Uint8Array(0);
+      const mqttCid = "bm" + bytesToHex(randomBytes(9));
+
+      function encodeVarLen(len) {
+        const out = [];
+        let x = len >>> 0;
+        do {
+          let digit = x % 128;
+          x = Math.floor(x / 128);
+          if (x > 0) digit |= 0x80;
+          out.push(digit);
+        } while (x > 0);
+        return out;
+      }
+
+      function decodeVarLen(buf, offset) {
+        let mult = 1;
+        let val = 0;
+        let idx = offset;
+        while (idx < buf.length) {
+          const b = buf[idx++];
+          val += (b & 127) * mult;
+          if ((b & 128) === 0) return { value: val, nextOffset: idx };
+          mult *= 128;
+          if (mult > 128 * 128 * 128) throw new Error("잘못된 MQTT 프레임 길이");
+        }
+        return null;
+      }
+
+      function encodeStr(str) {
+        const b = te.encode(str);
+        const out = new Uint8Array(2 + b.length);
+        out[0] = (b.length >> 8) & 0xff;
+        out[1] = b.length & 0xff;
+        out.set(b, 2);
+        return out;
+      }
+
+      function buildPacket(typeAndFlags, bodyBytes) {
+        const varLen = encodeVarLen(bodyBytes.length);
+        const pkt = new Uint8Array(1 + varLen.length + bodyBytes.length);
+        pkt[0] = typeAndFlags;
+        pkt.set(varLen, 1);
+        pkt.set(bodyBytes, 1 + varLen.length);
+        return pkt;
+      }
+
+      function sendRaw(bytes) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          try { ws.send(bytes); return true; } catch {}
+        }
+        return false;
+      }
+
+      function scheduleReconnect() {
+        clearInterval(pingTimer);
+        pingTimer = null;
+        if (ready) {
+          ready = false;
+          if (handlers.onStatusChange) handlers.onStatusChange(false);
+        }
+        if (!active) return;
+        clearTimeout(reconnectTimer);
+        const delay = Math.min(8000, 1100 * Math.pow(1.7, Math.min(attempt, 4))) + Math.floor(Math.random() * 400);
+        attempt++;
+        reconnectTimer = setTimeout(connect, delay);
+      }
+
+      function handleControlPacket(b0, payload) {
+        const pktType = b0 & 0xf0;
+        if (pktType === 0x20) { // CONNACK
+          if (payload.length >= 2 && payload[1] === 0) {
+            const topicField = encodeStr(subTopicFilter);
+            const subBody = new Uint8Array(2 + topicField.length + 1);
+            subBody[0] = 0x00;
+            subBody[1] = 0x01;
+            subBody.set(topicField, 2);
+            subBody[subBody.length - 1] = 0x00;
+            sendRaw(buildPacket(0x82, subBody));
+          } else {
+            try { ws.close(); } catch {}
+          }
+        } else if (pktType === 0x90) { // SUBACK
+          attempt = 0;
+          if (!ready) {
+            ready = true;
+            if (handlers.onStatusChange) handlers.onStatusChange(true);
+            if (handlers.onReady) handlers.onReady(api);
+          }
+        } else if (pktType === 0x30) { // PUBLISH
+          if (payload.length < 2) return;
+          const qos = (b0 >> 1) & 0x03;
+          const isRetained = (b0 & 0x01) !== 0;
+          const tLen = (payload[0] << 8) | payload[1];
+          let pos = 2 + tLen;
+          if (payload.length < pos) return;
+          const topic = td.decode(payload.subarray(2, pos));
+          if (qos > 0) {
+            if (payload.length < pos + 2) return;
+            const pidHi = payload[pos];
+            const pidLo = payload[pos + 1];
+            pos += 2;
+            if (qos === 1) sendRaw(new Uint8Array([0x40, 0x02, pidHi, pidLo]));
+          }
+          const msgBytes = payload.subarray(pos);
+          if (handlers.onMessage) handlers.onMessage(topic, msgBytes, isRetained);
+        }
+      }
+
+      function processIncoming(chunk) {
+        if (rxBuf.length === 0) {
+          rxBuf = chunk;
+        } else {
+          const merged = new Uint8Array(rxBuf.length + chunk.length);
+          merged.set(rxBuf, 0);
+          merged.set(chunk, rxBuf.length);
+          rxBuf = merged;
+        }
+
+        while (rxBuf.length >= 2) {
+          let decoded;
+          try {
+            decoded = decodeVarLen(rxBuf, 1);
+          } catch {
+            rxBuf = new Uint8Array(0);
+            try { ws.close(); } catch {}
+            return;
+          }
+          if (!decoded) break;
+          const totalLen = decoded.nextOffset + decoded.value;
+          if (rxBuf.length < totalLen) break;
+          const b0 = rxBuf[0];
+          const body = rxBuf.subarray(decoded.nextOffset, totalLen);
+          rxBuf = rxBuf.subarray(totalLen);
+          handleControlPacket(b0, body);
+        }
+      }
+
+      function connect() {
+        if (!active || typeof WebSocket === "undefined") return;
+        clearTimeout(reconnectTimer);
+        clearInterval(pingTimer);
+        rxBuf = new Uint8Array(0);
+        try {
+          if (ws) {
+            ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+            try { ws.close(); } catch {}
+          }
+          ws = new WebSocket(wsUrl, ["mqtt"]);
+          ws.binaryType = "arraybuffer";
+        } catch {
+          scheduleReconnect();
+          return;
+        }
+
+        const hsTimer = setTimeout(() => {
+          if (!ready && ws) {
+            try { ws.close(); } catch {}
+          }
+        }, 4500);
+
+        ws.onopen = () => {
+          const vh = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x19]);
+          const cidField = encodeStr(mqttCid);
+          const body = new Uint8Array(vh.length + cidField.length);
+          body.set(vh, 0);
+          body.set(cidField, vh.length);
+          sendRaw(buildPacket(0x10, body));
+          clearInterval(pingTimer);
+          pingTimer = setInterval(() => sendRaw(new Uint8Array([0xc0, 0x00])), 18000);
+        };
+
+        ws.onmessage = (ev) => {
+          if (ev && ev.data) {
+            processIncoming(new Uint8Array(ev.data));
+            if (ready) clearTimeout(hsTimer);
+          }
+        };
+
+        ws.onerror = () => {};
+
+        ws.onclose = () => {
+          clearTimeout(hsTimer);
+          scheduleReconnect();
+        };
+      }
+
+      const api = {
+        url: wsUrl,
+        isReady() { return ready && ws && ws.readyState === WebSocket.OPEN; },
+        publish(topic, payloadBytes, retain = false) {
+          if (!api.isReady()) return false;
+          const tField = encodeStr(topic);
+          const bytes = payloadBytes instanceof Uint8Array ? payloadBytes : te.encode(String(payloadBytes));
+          const body = new Uint8Array(tField.length + bytes.length);
+          body.set(tField, 0);
+          body.set(bytes, tField.length);
+          return sendRaw(buildPacket(retain ? 0x31 : 0x30, body));
+        },
+        reconnectNow() {
+          if (!active) return;
+          if (!api.isReady()) {
+            attempt = 0;
+            connect();
+          }
+        },
+        destroy() {
+          active = false;
+          ready = false;
+          clearTimeout(reconnectTimer);
+          clearInterval(pingTimer);
+          if (ws) {
+            ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+            try {
+              if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array([0xe0, 0x00]));
+              ws.close();
+            } catch {}
+            ws = null;
+          }
+        }
+      };
+
+      connect();
+      return api;
+    }
+
     const DataStore = (() => {
-      let mode = "demo";
-      let isInitializing = false;
-      let initPromise = Promise.resolve("demo");
+      let mode = "mqtt-mesh";
+      let isInitializing = true;
+      let initPromise = Promise.resolve("mqtt-mesh");
       let activeFbUrl = "";
       let fbDb = null;
+      let fbServerOffset = 0;
+      let fbOffsetRef = null;
       let restPollTimer = null;
       let aiQueueRef = null;
       let state = createEmptyState();
+
+      // 다중 브로커 메시 동기화 상태
+      let meshClients = [];
+      let meshCipher = null;
+      let meshEvTopic = "";
+      let meshSnapTopic = "";
+      let meshCacheKey = STORAGE_KEYS.DEMO_DB;
+      let localMyMember = null;
+      let localAiRelaySeenAt = 0;
+      let lastPresenceReplyAt = 0;
+      let pendingSnapshotTimer = null;
+      let periodicPruneTimer = null;
+
       const listeners = new Set();
-      const pendingDemoAiResolvers = new Map();
-      const processedRestAiIds = new Set();
+      const pendingAiResolvers = new Map();
+      const processedAiReqIds = new Set();
+      const seenMeshPktIds = new Set();
+      const observedFbHeartbeats = new Map();
+      const liveTabPongCallbacks = new Map();
 
       let bc = null;
       try {
         if ("BroadcastChannel" in window) {
-          bc = new BroadcastChannel("bareunmal_chat_sync_v1");
+          bc = new BroadcastChannel("bareunmal_chat_sync_v2");
         }
       } catch { bc = null; }
 
@@ -2016,40 +2467,521 @@
         });
       }
 
-      function readDemoState() {
+      function rememberPktId(id) {
+        if (!id) return false;
+        if (seenMeshPktIds.has(id)) return true;
+        seenMeshPktIds.add(id);
+        if (seenMeshPktIds.size > 1600) {
+          const first = seenMeshPktIds.values().next().value;
+          seenMeshPktIds.delete(first);
+        }
+        return false;
+      }
+
+      function observeFirebaseHeartbeats(nextState) {
+        const now = Date.now();
+        for (let i = 1; i <= ROOM_COUNT; i++) {
+          const room = nextState.rooms["room_" + i];
+          if (!room || !room.members) continue;
+          for (const [id, m] of Object.entries(room.members)) {
+            if (!m) continue;
+            const obsKey = `${i}:${id}`;
+            const prev = observedFbHeartbeats.get(obsKey);
+            const remoteTs = Number(m.lastSeen) || 0;
+            if (!prev || prev.remoteTs !== remoteTs) {
+              observedFbHeartbeats.set(obsKey, { remoteTs, localSeenAt: now });
+            }
+          }
+        }
+      }
+
+      function getCurrentClassCode() {
+        return normalizeClassCode(SafeStorage.getLocal(STORAGE_KEYS.CLASS_CODE));
+      }
+
+      function readCachedState(storageKey) {
         try {
-          const raw = SafeStorage.getLocal(STORAGE_KEYS.DEMO_DB);
-          return raw ? mergeRawState(JSON.parse(raw)) : createEmptyState();
+          const raw = SafeStorage.getLocal(storageKey);
+          if (!raw) return createEmptyState();
+          const parsed = JSON.parse(raw);
+          // 12시간 이상 지난 이전 수업 캐시는 자동 정리
+          if (parsed && parsed._savedAt && (Date.now() - parsed._savedAt > 12 * 3600 * 1000)) {
+            return createEmptyState();
+          }
+          const merged = mergeRawState(parsed);
+          // 캐시된 접속자 중 이미 타임아웃된 항목은 즉시 제외
+          const now = Date.now();
+          for (let i = 1; i <= ROOM_COUNT; i++) {
+            const mems = merged.rooms["room_" + i].members;
+            for (const [cid, m] of Object.entries(mems)) {
+              if (!m || (now - (m.lastSeen || 0) >= MEMBER_TIMEOUT_MS)) {
+                delete mems[cid];
+              }
+            }
+          }
+          return merged;
         } catch {
           return createEmptyState();
         }
       }
 
+      function persistMeshCache() {
+        try {
+          const copy = Object.assign({}, state, { _savedAt: Date.now() });
+          SafeStorage.setLocal(meshCacheKey, JSON.stringify(copy));
+        } catch {}
+      }
+
       function writeDemoState(mutator) {
-        const current = readDemoState();
+        const current = readCachedState(STORAGE_KEYS.DEMO_DB);
         mutator(current);
         state = current;
-        SafeStorage.setLocal(STORAGE_KEYS.DEMO_DB, JSON.stringify(current));
+        SafeStorage.setLocal(STORAGE_KEYS.DEMO_DB, JSON.stringify(Object.assign({}, current, { _savedAt: Date.now() })));
         if (bc) {
-          try { bc.postMessage({ type: "STATE_SYNC" }); } catch {}
+          try { bc.postMessage({ bcType: "DEMO_STATE_SYNC" }); } catch {}
         }
         notify();
+      }
+
+      function getConnectedMeshCount() {
+        let count = 0;
+        for (const c of meshClients) {
+          if (c.isReady()) count++;
+        }
+        return count;
+      }
+
+      function buildCompactSnapshot() {
+        const roomsSnap = {};
+        for (let i = 1; i <= ROOM_COUNT; i++) {
+          const key = "room_" + i;
+          const r = state.rooms[key];
+          const msgEntries = Object.entries(r.messages || {})
+            .sort((a, b) => ((a[1].seq || 0) - (b[1].seq || 0)) || ((a[1].timestamp || 0) - (b[1].timestamp || 0)))
+            .slice(-80);
+          const logEntries = Object.entries(r.blockedLogs || {})
+            .sort((a, b) => (a[1].timestamp || 0) - (b[1].timestamp || 0))
+            .slice(-40);
+          roomsSnap[key] = {
+            locked: Boolean(r.locked),
+            notice: r.notice || "",
+            metaRev: r.metaRev || 0,
+            clearRev: r.clearRev || 0,
+            messages: Object.fromEntries(msgEntries),
+            blockedLogs: Object.fromEntries(logEntries)
+          };
+        }
+        return {
+          savedAt: Date.now(),
+          settings: {
+            topic: state.settings.topic || DEFAULT_TOPIC,
+            globalLocked: Boolean(state.settings.globalLocked),
+            globalNotice: state.settings.globalNotice || "",
+            rev: state.settings.rev || 0
+          },
+          customRulesRev: state.customRulesRev || 0,
+          customRules: Object.assign({}, state.customRules || {}),
+          rooms: roomsSnap
+        };
+      }
+
+      function applyIncomingSnapshot(snap) {
+        if (!snap || typeof snap !== "object") return false;
+        if (snap.savedAt && (Date.now() - snap.savedAt > 12 * 3600 * 1000)) return false;
+        let changed = false;
+
+        if (snap.settings && (Number(snap.settings.rev) || 0) > (state.settings.rev || 0)) {
+          state.settings.topic = snap.settings.topic || DEFAULT_TOPIC;
+          state.settings.globalLocked = Boolean(snap.settings.globalLocked);
+          state.settings.globalNotice = snap.settings.globalNotice || "";
+          state.settings.rev = Number(snap.settings.rev) || 0;
+          changed = true;
+        }
+
+        if ((Number(snap.customRulesRev) || 0) > (state.customRulesRev || 0)) {
+          state.customRulesRev = Number(snap.customRulesRev) || 0;
+          state.customRules = ensurePlainObject(snap.customRules);
+          changed = true;
+        }
+
+        if (snap.rooms && typeof snap.rooms === "object") {
+          for (let i = 1; i <= ROOM_COUNT; i++) {
+            const key = "room_" + i;
+            const inc = snap.rooms[key];
+            if (!inc || typeof inc !== "object") continue;
+            const localRoom = state.rooms[key];
+
+            const incClearRev = Number(inc.clearRev) || 0;
+            if (incClearRev > (localRoom.clearRev || 0)) {
+              localRoom.clearRev = incClearRev;
+              for (const [mid, m] of Object.entries(localRoom.messages)) {
+                if ((Number(m && m.clearEpoch) || 0) < incClearRev) delete localRoom.messages[mid];
+              }
+              for (const [bid, b] of Object.entries(localRoom.blockedLogs)) {
+                if ((Number(b && b.clearEpoch) || 0) < incClearRev) delete localRoom.blockedLogs[bid];
+              }
+              changed = true;
+            }
+
+            const incMetaRev = Number(inc.metaRev) || 0;
+            if (incMetaRev > (localRoom.metaRev || 0)) {
+              localRoom.locked = Boolean(inc.locked);
+              localRoom.notice = typeof inc.notice === "string" ? inc.notice : "";
+              localRoom.metaRev = incMetaRev;
+              changed = true;
+            }
+
+            if (inc.messages && typeof inc.messages === "object") {
+              for (const [mid, m] of Object.entries(inc.messages)) {
+                if (!m || typeof m !== "object") continue;
+                if ((Number(m.clearEpoch) || 0) < (localRoom.clearRev || 0)) continue;
+                if (!localRoom.messages[mid]) {
+                  localRoom.messages[mid] = m;
+                  changed = true;
+                }
+              }
+            }
+
+            if (inc.blockedLogs && typeof inc.blockedLogs === "object") {
+              for (const [bid, b] of Object.entries(inc.blockedLogs)) {
+                if (!b || typeof b !== "object") continue;
+                if ((Number(b.clearEpoch) || 0) < (localRoom.clearRev || 0)) continue;
+                if (!localRoom.blockedLogs[bid]) {
+                  localRoom.blockedLogs[bid] = b;
+                  changed = true;
+                }
+              }
+            }
+
+            localRoom.blockedCount = Object.keys(localRoom.blockedLogs).length;
+          }
+        }
+
+        if (changed) {
+          persistMeshCache();
+          notify();
+        }
+        return changed;
+      }
+
+      function publishMeshEvent(payload, alsoRetainSnapshot = false) {
+        const pkt = Object.assign({}, payload, {
+          pktId: "p_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(4)),
+          from: getClientId()
+        });
+        rememberPktId(pkt.pktId);
+
+        if (bc) {
+          try { bc.postMessage({ bcType: "MESH_EVENT", channel: meshEvTopic, pkt }); } catch {}
+        }
+
+        if (meshCipher && meshEvTopic) {
+          const encrypted = meshCipher.encryptJson(pkt);
+          for (const client of meshClients) {
+            client.publish(meshEvTopic, encrypted, false);
+          }
+          if (alsoRetainSnapshot && meshSnapTopic) {
+            const snapEncrypted = meshCipher.encryptJson({
+              type: "RET_SNAPSHOT",
+              snapshot: buildCompactSnapshot()
+            });
+            for (const client of meshClients) {
+              client.publish(meshSnapTopic, snapEncrypted, true);
+            }
+          }
+        }
+      }
+
+      function sendMyPresenceOverMesh(action = "hb") {
+        if (!localMyMember) return;
+        const { roomNum, clientId, name, joinedOrder } = localMyMember;
+        const room = state.rooms["room_" + roomNum];
+        if (room) {
+          const existing = room.members[clientId];
+          room.members[clientId] = {
+            name,
+            joinedAt: existing ? existing.joinedAt : (joinedOrder || Date.now()),
+            lastSeen: Date.now()
+          };
+        }
+        publishMeshEvent({
+          type: "PRESENCE",
+          action,
+          roomNum,
+          clientId,
+          name
+        });
+      }
+
+      function requestMeshSync() {
+        if (mode !== "mqtt-mesh") return;
+        publishMeshEvent({ type: "SYNC_REQ" });
+      }
+
+      function hasNonEmptyLocalState() {
+        if ((state.settings.rev || 0) > 0 || (state.customRulesRev || 0) > 0) return true;
+        for (let i = 1; i <= ROOM_COUNT; i++) {
+          const r = state.rooms["room_" + i];
+          if ((r.metaRev || 0) > 0 || (r.clearRev || 0) > 0) return true;
+          if (Object.keys(r.messages).length > 0 || Object.keys(r.blockedLogs).length > 0) return true;
+        }
+        return false;
+      }
+
+      function handleMeshEventPacket(pkt) {
+        if (!pkt || typeof pkt !== "object") return;
+        if (pkt.type === "RET_SNAPSHOT") {
+          applyIncomingSnapshot(pkt.snapshot);
+          return;
+        }
+        if (pkt.pktId && rememberPktId(pkt.pktId)) return;
+
+        switch (pkt.type) {
+          case "PRESENCE": {
+            const rNum = Number(pkt.roomNum);
+            const cid = String(pkt.clientId || "");
+            const mName = String(pkt.name || "").trim().slice(0, 24);
+            if (!(rNum >= 1 && rNum <= ROOM_COUNT) || !cid || !mName) return;
+
+            for (let i = 1; i <= ROOM_COUNT; i++) {
+              if (i !== rNum && state.rooms["room_" + i].members[cid]) {
+                delete state.rooms["room_" + i].members[cid];
+              }
+            }
+            const room = state.rooms["room_" + rNum];
+            const prev = room.members[cid];
+            // 수신 기기의 현재 로컬 시각으로 스탬프를 찍어 기기 간 시계 오차(Clock Skew) 문제를 완전히 제거
+            room.members[cid] = {
+              name: mName,
+              joinedAt: prev ? prev.joinedAt : Date.now(),
+              lastSeen: Date.now()
+            };
+            persistMeshCache();
+            notify();
+
+            // 새로 입장한 친구가 보낸 join 신호면 나도 즉시 내 존재를 응답하여 양방향 즉시 표시 보장
+            if (pkt.action === "join" && cid !== getClientId() && localMyMember) {
+              const jitter = 40 + Math.floor(Math.random() * 140);
+              setTimeout(() => {
+                if (localMyMember) sendMyPresenceOverMesh("ack");
+              }, jitter);
+            }
+            break;
+          }
+
+          case "LEAVE": {
+            const rNum = Number(pkt.roomNum);
+            const cid = String(pkt.clientId || "");
+            if (!cid) return;
+            let removed = false;
+            if (rNum >= 1 && rNum <= ROOM_COUNT) {
+              if (state.rooms["room_" + rNum].members[cid]) {
+                delete state.rooms["room_" + rNum].members[cid];
+                removed = true;
+              }
+            } else {
+              for (let i = 1; i <= ROOM_COUNT; i++) {
+                if (state.rooms["room_" + i].members[cid]) {
+                  delete state.rooms["room_" + i].members[cid];
+                  removed = true;
+                }
+              }
+            }
+            if (removed) {
+              persistMeshCache();
+              notify();
+            }
+            break;
+          }
+
+          case "SYNC_REQ": {
+            if (pkt.from === getClientId()) return;
+            const now = Date.now();
+            if (localMyMember && (now - lastPresenceReplyAt > 450)) {
+              lastPresenceReplyAt = now;
+              const jitter = 30 + Math.floor(Math.random() * 150);
+              setTimeout(() => {
+                if (localMyMember) sendMyPresenceOverMesh("sync");
+              }, jitter);
+            }
+            if (isTeacherAuthenticated()) {
+              const hasKey = Boolean((SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim());
+              if (hasKey) publishMeshEvent({ type: "AI_PING", active: true });
+            }
+            if (isTeacherAuthenticated() || hasNonEmptyLocalState()) {
+              clearTimeout(pendingSnapshotTimer);
+              const waitMs = isTeacherAuthenticated()
+                ? (55 + Math.floor(Math.random() * 85))
+                : (220 + Math.floor(Math.random() * 320));
+              pendingSnapshotTimer = setTimeout(() => {
+                pendingSnapshotTimer = null;
+                publishMeshEvent({ type: "STATE_SNAPSHOT", snapshot: buildCompactSnapshot() });
+              }, waitMs);
+            }
+            break;
+          }
+
+          case "STATE_SNAPSHOT": {
+            // 다른 피어가 이미 최신 스냅샷을 브로드캐스트했다면 대기 중인 중복 스냅샷 전송 취소
+            if (pendingSnapshotTimer && pkt.from !== getClientId() && !isTeacherAuthenticated()) {
+              clearTimeout(pendingSnapshotTimer);
+              pendingSnapshotTimer = null;
+            }
+            applyIncomingSnapshot(pkt.snapshot);
+            break;
+          }
+
+          case "CHAT_MSG": {
+            const rNum = Number(pkt.roomNum);
+            if (!(rNum >= 1 && rNum <= ROOM_COUNT) || !pkt.id || !pkt.msg) return;
+            const room = state.rooms["room_" + rNum];
+            if ((Number(pkt.msg.clearEpoch) || 0) < (room.clearRev || 0)) return;
+            if (!room.messages[pkt.id]) {
+              room.messages[pkt.id] = pkt.msg;
+              persistMeshCache();
+              notify();
+            }
+            break;
+          }
+
+          case "BLOCKED_LOG": {
+            const rNum = Number(pkt.roomNum);
+            if (!(rNum >= 1 && rNum <= ROOM_COUNT) || !pkt.id || !pkt.log) return;
+            const room = state.rooms["room_" + rNum];
+            if ((Number(pkt.log.clearEpoch) || 0) < (room.clearRev || 0)) return;
+            if (!room.blockedLogs[pkt.id]) {
+              room.blockedLogs[pkt.id] = pkt.log;
+              room.blockedCount = Object.keys(room.blockedLogs).length;
+              persistMeshCache();
+              notify();
+            }
+            break;
+          }
+
+          case "SET_SETTINGS": {
+            const incRev = Number(pkt.rev) || 0;
+            if (incRev <= (state.settings.rev || 0)) return;
+            state.settings.rev = incRev;
+            if (pkt.topic !== undefined) state.settings.topic = pkt.topic;
+            if (pkt.globalNotice !== undefined) state.settings.globalNotice = pkt.globalNotice;
+            if (pkt.globalLocked !== undefined) {
+              state.settings.globalLocked = Boolean(pkt.globalLocked);
+              for (let i = 1; i <= ROOM_COUNT; i++) {
+                const r = state.rooms["room_" + i];
+                r.locked = Boolean(pkt.globalLocked);
+                r.metaRev = Math.max(r.metaRev || 0, incRev);
+              }
+            }
+            persistMeshCache();
+            notify();
+            break;
+          }
+
+          case "SET_ROOM_META": {
+            const rNum = Number(pkt.roomNum);
+            if (!(rNum >= 1 && rNum <= ROOM_COUNT)) return;
+            const room = state.rooms["room_" + rNum];
+            const incMetaRev = Number(pkt.metaRev) || 0;
+            if (incMetaRev <= (room.metaRev || 0)) return;
+            room.metaRev = incMetaRev;
+            if (pkt.locked !== undefined) room.locked = Boolean(pkt.locked);
+            if (pkt.notice !== undefined) room.notice = String(pkt.notice || "");
+            persistMeshCache();
+            notify();
+            break;
+          }
+
+          case "CLEAR_ROOM": {
+            const rNum = Number(pkt.roomNum);
+            if (!(rNum >= 1 && rNum <= ROOM_COUNT)) return;
+            const room = state.rooms["room_" + rNum];
+            const incClearRev = Number(pkt.clearRev) || 0;
+            if (incClearRev <= (room.clearRev || 0)) return;
+            room.clearRev = incClearRev;
+            room.messages = {};
+            room.blockedLogs = {};
+            room.blockedCount = 0;
+            persistMeshCache();
+            notify();
+            break;
+          }
+
+          case "SET_CUSTOM_RULES": {
+            const incRev = Number(pkt.customRulesRev) || 0;
+            if (incRev <= (state.customRulesRev || 0)) return;
+            state.customRulesRev = incRev;
+            state.customRules = ensurePlainObject(pkt.customRules);
+            persistMeshCache();
+            notify();
+            break;
+          }
+
+          case "AI_PING": {
+            localAiRelaySeenAt = pkt.active ? Date.now() : 0;
+            state.settings.aiRelayLastSeen = localAiRelaySeenAt;
+            notify();
+            break;
+          }
+
+          case "AI_REQ": {
+            if (!pkt.reqId || processedAiReqIds.has(pkt.reqId)) return;
+            if (isTeacherAuthenticated()) {
+              const hasKey = Boolean((SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim());
+              if (hasKey) {
+                processedAiReqIds.add(pkt.reqId);
+                if (processedAiReqIds.size > 500) {
+                  processedAiReqIds.delete(processedAiReqIds.values().next().value);
+                }
+                callGeminiGatekeeper(pkt.text, pkt.localResult || { allowed: true, categories: [] }, getCustomRules())
+                  .then((result) => {
+                    publishMeshEvent({ type: "AI_RES", reqId: pkt.reqId, result: result || null });
+                  })
+                  .catch(() => {});
+              }
+            }
+            break;
+          }
+
+          case "AI_RES": {
+            if (pkt.reqId && pendingAiResolvers.has(pkt.reqId)) {
+              const resolver = pendingAiResolvers.get(pkt.reqId);
+              pendingAiResolvers.delete(pkt.reqId);
+              resolver(pkt.result || null);
+            }
+            break;
+          }
+        }
       }
 
       if (bc) {
         bc.onmessage = async (ev) => {
           const msg = ev.data || {};
-          if (msg.type === "STATE_SYNC" && mode === "demo") {
-            state = readDemoState();
+          if (msg.bcType === "TAB_PING") {
+            if (msg.targetCid === getClientId()) {
+              try { bc.postMessage({ bcType: "TAB_PONG", targetCid: msg.targetCid }); } catch {}
+            }
+            return;
+          }
+          if (msg.bcType === "TAB_PONG") {
+            const cb = liveTabPongCallbacks.get(msg.targetCid);
+            if (cb) cb();
+            return;
+          }
+          if (msg.bcType === "MESH_EVENT" && mode === "mqtt-mesh" && msg.channel === meshEvTopic) {
+            handleMeshEventPacket(msg.pkt);
+            return;
+          }
+          if (msg.bcType === "DEMO_STATE_SYNC" && mode === "demo") {
+            state = readCachedState(STORAGE_KEYS.DEMO_DB);
             notify();
-          } else if (msg.type === "AI_REQ" && mode === "demo") {
+          } else if (msg.bcType === "DEMO_AI_REQ" && mode === "demo") {
             if (isTeacherAuthenticated() && (SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim()) {
               const result = await callGeminiGatekeeper(msg.text, msg.localResult, getCustomRules());
-              try { bc.postMessage({ type: "AI_RES", reqId: msg.reqId, result }); } catch {}
+              try { bc.postMessage({ bcType: "DEMO_AI_RES", reqId: msg.reqId, result }); } catch {}
             }
-          } else if (msg.type === "AI_RES" && pendingDemoAiResolvers.has(msg.reqId)) {
-            const resolver = pendingDemoAiResolvers.get(msg.reqId);
-            pendingDemoAiResolvers.delete(msg.reqId);
+          } else if (msg.bcType === "DEMO_AI_RES" && pendingAiResolvers.has(msg.reqId)) {
+            const resolver = pendingAiResolvers.get(msg.reqId);
+            pendingAiResolvers.delete(msg.reqId);
             resolver(msg.result);
           }
         };
@@ -2057,10 +2989,110 @@
 
       window.addEventListener("storage", (ev) => {
         if (ev.key === STORAGE_KEYS.DEMO_DB && mode === "demo") {
-          state = readDemoState();
+          state = readCachedState(STORAGE_KEYS.DEMO_DB);
           notify();
         }
       });
+
+      // 타임아웃된 비활성 참가자가 추가 이벤트 없이도 화면에서 자동 정리되도록 주기적 갱신
+      periodicPruneTimer = setInterval(() => {
+        notify();
+      }, 5000);
+
+      async function activateMeshMode() {
+        const classCode = getCurrentClassCode();
+        const channelSeed = "bm_sns1_v2::" + getCanonicalAppOriginPath() + "::" + (classCode || "default");
+        const channelHash = sha256Hex(channelSeed).slice(0, 28);
+        const baseTopic = "bm_edu_v2/" + channelHash;
+
+        meshEvTopic = baseTopic + "/ev";
+        meshSnapTopic = baseTopic + "/snap";
+        meshCacheKey = STORAGE_KEYS.MESH_CACHE_PREFIX + channelHash.slice(0, 16);
+        meshCipher = createChannelCipher(channelSeed);
+
+        state = readCachedState(meshCacheKey);
+        if (localMyMember) {
+          const r = state.rooms["room_" + localMyMember.roomNum];
+          if (r) {
+            r.members[localMyMember.clientId] = {
+              name: localMyMember.name,
+              joinedAt: localMyMember.joinedOrder || Date.now(),
+              lastSeen: Date.now()
+            };
+          }
+        }
+        mode = "mqtt-mesh";
+        notify();
+
+        if (typeof WebSocket === "undefined") {
+          mode = "demo";
+          state = readCachedState(STORAGE_KEYS.DEMO_DB);
+          notify();
+          return mode;
+        }
+
+        const firstConnected = await new Promise((resolve) => {
+          let settled = false;
+          const finish = (ok) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(waitTimer);
+              resolve(ok);
+            }
+          };
+          const waitTimer = setTimeout(() => finish(false), 3800);
+
+          meshClients = MESH_BROKERS.map((brokerUrl) =>
+            createMiniMqttClient(brokerUrl, baseTopic + "/#", {
+              onReady(client) {
+                finish(true);
+                // 해당 브로커에 연결되는 즉시 기존 접속자 탐색 요청 및 내 접속 정보 송출
+                if (meshCipher && meshEvTopic) {
+                  const syncPkt = {
+                    type: "SYNC_REQ",
+                    pktId: "p_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(4)),
+                    from: getClientId()
+                  };
+                  rememberPktId(syncPkt.pktId);
+                  client.publish(meshEvTopic, meshCipher.encryptJson(syncPkt), false);
+
+                  if (localMyMember) {
+                    const presPkt = {
+                      type: "PRESENCE",
+                      action: "join",
+                      roomNum: localMyMember.roomNum,
+                      clientId: localMyMember.clientId,
+                      name: localMyMember.name,
+                      pktId: "p_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(4)),
+                      from: getClientId()
+                    };
+                    rememberPktId(presPkt.pktId);
+                    client.publish(meshEvTopic, meshCipher.encryptJson(presPkt), false);
+                  }
+                }
+                notify();
+              },
+              onStatusChange() {
+                notify();
+              },
+              onMessage(_topic, msgBytes) {
+                if (!meshCipher) return;
+                const decoded = meshCipher.decryptJson(msgBytes);
+                if (decoded) handleMeshEventPacket(decoded);
+              }
+            })
+          );
+        });
+
+        // 첫 브로커 연결 직후 다른 브로커들의 구독 완료 시점까지 고려해 1초 뒤 한 번 더 동기화 확인
+        if (firstConnected) {
+          setTimeout(() => {
+            if (mode === "mqtt-mesh") requestMeshSync();
+          }, 900);
+        }
+        notify();
+        return mode;
+      }
 
       async function restRequest(path, method = "GET", body = undefined) {
         const url = `${activeFbUrl}/bm_app${path}.json`;
@@ -2075,24 +3107,26 @@
         if (mode !== "firebase-rest" || !activeFbUrl) return;
         try {
           const data = await restRequest("", "GET");
-          state = mergeRawState(data);
+          const merged = mergeRawState(data);
+          observeFirebaseHeartbeats(merged);
+          state = merged;
           notify();
           if (isTeacherAuthenticated() && data && data.aiQueue) {
             const hasKey = Boolean((SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim());
             if (hasKey) {
               for (const [reqId, req] of Object.entries(data.aiQueue)) {
-                if (!req || req.status !== "pending" || processedRestAiIds.has(reqId)) continue;
-                if (Date.now() - (req.createdAt || 0) > 25000) {
+                if (!req || req.status !== "pending" || processedAiReqIds.has(reqId)) continue;
+                if (Date.now() - ((req.createdAt || 0) - fbServerOffset) > 25000) {
                   restRequest(`/aiQueue/${reqId}`, "DELETE").catch(() => {});
                   continue;
                 }
-                processedRestAiIds.add(reqId);
+                processedAiReqIds.add(reqId);
                 callGeminiGatekeeper(req.text, req.localResult || { allowed: true, categories: [] }, getCustomRules())
                   .then(async (result) => {
                     await restRequest(`/aiQueue/${reqId}`, "PATCH", {
                       status: "done",
                       result: result || null,
-                      answeredAt: Date.now()
+                      answeredAt: { ".sv": "timestamp" }
                     });
                     setTimeout(() => restRequest(`/aiQueue/${reqId}`, "DELETE").catch(() => {}), 10000);
                   })
@@ -2107,9 +3141,16 @@
 
       function cleanupConnections() {
         if (aiQueueRef) { try { aiQueueRef.off(); } catch {} aiQueueRef = null; }
-        if (fbDb) { try { fbDb.ref().off(); } catch {} fbDb = null; }
+        if (fbOffsetRef) { try { fbOffsetRef.off(); } catch {} fbOffsetRef = null; }
+        if (fbDb) { try { fbDb.ref("bm_app").off(); } catch {} fbDb = null; }
         clearInterval(restPollTimer);
         restPollTimer = null;
+        clearTimeout(pendingSnapshotTimer);
+        pendingSnapshotTimer = null;
+        if (meshClients.length > 0) {
+          meshClients.forEach(c => c.destroy());
+          meshClients = [];
+        }
       }
 
       function withTimeout(promise, ms, label) {
@@ -2124,11 +3165,14 @@
 
       async function activateRestMode() {
         if (aiQueueRef) { try { aiQueueRef.off(); } catch {} aiQueueRef = null; }
-        if (fbDb) { try { fbDb.ref().off(); } catch {} fbDb = null; }
+        if (fbOffsetRef) { try { fbOffsetRef.off(); } catch {} fbOffsetRef = null; }
+        if (fbDb) { try { fbDb.ref("bm_app").off(); } catch {} fbDb = null; }
         clearInterval(restPollTimer);
         const data = await withTimeout(restRequest("", "GET"), 5000, "Firebase REST 연결 시간 초과");
         mode = "firebase-rest";
-        state = mergeRawState(data);
+        const merged = mergeRawState(data);
+        observeFirebaseHeartbeats(merged);
+        state = merged;
         notify();
         restPollTimer = setInterval(pollRestState, REST_POLL_INTERVAL_MS);
         return mode;
@@ -2154,12 +3198,11 @@
         cleanupConnections();
         const cleanUrl = normalizeFirebaseUrl(firebaseUrl);
 
+        // Firebase URL이 설정되지 않은 기본 상태에서는 격리된 로컬 모드가 아니라
+        // 모든 기기가 즉시 함께 만나는 무설정 다중 브로커 실시간 메시 모드로 자동 연결합니다.
         if (!cleanUrl || !isValidFirebaseUrl(cleanUrl)) {
-          mode = "demo";
           activeFbUrl = "";
-          state = readDemoState();
-          notify();
-          return mode;
+          return await activateMeshMode();
         }
 
         activeFbUrl = cleanUrl;
@@ -2170,20 +3213,14 @@
         } catch (e) {
           const msg = String(e && e.message || "");
           if (msg.includes("HTTP 401") || msg.includes("HTTP 403")) {
-            mode = "demo";
             activeFbUrl = "";
-            state = readDemoState();
-            notify();
-            showToast("Firebase 보안 규칙(Rules)에서 접근이 차단되었습니다. 허용 시간과 [게시] 상태를 확인해 주세요.", 5000);
-            return mode;
+            showToast("전용 Firebase 보안 규칙(Rules)이 만료·차단되어 기본 실시간 다기기 서버로 자동 전환했습니다.", 5000);
+            return await activateMeshMode();
           }
           if (msg.includes("HTTP 404")) {
-            mode = "demo";
             activeFbUrl = "";
-            state = readDemoState();
-            notify();
-            showToast("Firebase Database URL을 찾을 수 없습니다(404). 주소를 다시 확인해 주세요.", 5000);
-            return mode;
+            showToast("전용 Firebase 주소를 찾을 수 없어(404) 기본 실시간 다기기 서버로 자동 전환했습니다.", 5000);
+            return await activateMeshMode();
           }
           console.warn("REST 사전 확인 실패, SDK 시도:", msg);
         }
@@ -2219,15 +3256,26 @@
             if (wsConnected) {
               fbDb = candidateDb;
               mode = "firebase-sdk";
-              if (restCheckData) state = mergeRawState(restCheckData);
+              fbOffsetRef = fbDb.ref(".info/serverTimeOffset");
+              fbOffsetRef.on("value", (snap) => {
+                fbServerOffset = Number(snap.val()) || 0;
+              });
+
+              if (restCheckData) {
+                const merged = mergeRawState(restCheckData);
+                observeFirebaseHeartbeats(merged);
+                state = merged;
+              }
               notify();
 
               fbDb.ref("bm_app").on("value", (snap) => {
-                state = mergeRawState(snap.val());
+                const merged = mergeRawState(snap.val());
+                observeFirebaseHeartbeats(merged);
+                state = merged;
                 notify();
               }, (err) => {
                 console.warn("Firebase 읽기 권한 오류:", err);
-                showToast("Firebase 읽기 권한이 차단되었습니다. 보안 규칙(Rules) 시간을 확인해 주세요.", 4500);
+                showToast("Firebase 읽기 권한이 차단되었습니다. 보안 규칙(Rules)을 확인해 주세요.", 4500);
               });
               return mode;
             } else {
@@ -2241,29 +3289,61 @@
         try {
           if (restCheckData !== null) {
             mode = "firebase-rest";
-            state = mergeRawState(restCheckData);
+            const merged = mergeRawState(restCheckData);
+            observeFirebaseHeartbeats(merged);
+            state = merged;
             notify();
             restPollTimer = setInterval(pollRestState, REST_POLL_INTERVAL_MS);
             return mode;
           }
           return await activateRestMode();
         } catch (e) {
-          console.warn("Firebase 서버 접근 불가, 데모 모드 전환:", e);
-          mode = "demo";
+          console.warn("Firebase 서버 접근 불가, 기본 실시간 메시 서버로 전환:", e);
           activeFbUrl = "";
-          state = readDemoState();
-          notify();
-          showToast("Firebase 서버에 연결할 수 없어 로컬 데모 모드로 전환했습니다.", 4000);
-          return mode;
+          showToast("Firebase 서버에 연결할 수 없어 기본 실시간 다기기 서버로 자동 전환했습니다.", 4500);
+          return await activateMeshMode();
         }
       }
 
       function getMode() { return mode; }
       function getState() { return state; }
+      function isMeshOnline() { return mode === "mqtt-mesh" && getConnectedMeshCount() > 0; }
+      function reconnectTransportIfNeeded() {
+        if (mode === "mqtt-mesh") {
+          meshClients.forEach(c => c.reconnectNow());
+          if (localMyMember) sendMyPresenceOverMesh("hb");
+          requestMeshSync();
+        }
+      }
+
       function subscribe(fn) {
         listeners.add(fn);
         fn(state);
         return () => listeners.delete(fn);
+      }
+
+      // F5 새로고침 시 이전 탭 유령 세션을 정리하되, 탭 복제(Duplicate Tab) 시 살아 있는 원본 탭은 보호
+      function cleanupReloadGhostIfUnclaimed() {
+        const raw = SafeStorage.getSession(SESSION_KEYS.LAST_MEMBER);
+        if (!raw) return;
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch { return; }
+        if (!parsed || !parsed.cid || !parsed.roomNum || parsed.cid === getClientId()) return;
+
+        if (!bc) {
+          leaveMember(parsed.roomNum, parsed.cid).catch(() => {});
+          return;
+        }
+
+        let aliveInAnotherTab = false;
+        liveTabPongCallbacks.set(parsed.cid, () => { aliveInAnotherTab = true; });
+        try { bc.postMessage({ bcType: "TAB_PING", targetCid: parsed.cid }); } catch {}
+        setTimeout(() => {
+          liveTabPongCallbacks.delete(parsed.cid);
+          if (!aliveInAnotherTab) {
+            leaveMember(parsed.roomNum, parsed.cid).catch(() => {});
+          }
+        }, 240);
       }
 
       function getCustomRules() {
@@ -2294,6 +3374,17 @@
         } else if (mode === "firebase-rest") {
           await withTimeout(restRequest(`/customRules/${id}`, "PUT", payload), 5000, "금칙어 등록 시간 초과");
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          if (!state.customRules) state.customRules = {};
+          state.customRules[id] = payload;
+          state.customRulesRev = (state.customRulesRev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({
+            type: "SET_CUSTOM_RULES",
+            customRulesRev: state.customRulesRev,
+            customRules: state.customRules
+          }, true);
+          notify();
         } else {
           writeDemoState(s => {
             if (!s.customRules) s.customRules = {};
@@ -2309,6 +3400,16 @@
         } else if (mode === "firebase-rest") {
           await withTimeout(restRequest(`/customRules/${ruleId}`, "DELETE"), 5000, "금칙어 삭제 시간 초과");
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          if (state.customRules) delete state.customRules[ruleId];
+          state.customRulesRev = (state.customRulesRev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({
+            type: "SET_CUSTOM_RULES",
+            customRulesRev: state.customRulesRev,
+            customRules: state.customRules
+          }, true);
+          notify();
         } else {
           writeDemoState(s => {
             if (s.customRules) delete s.customRules[ruleId];
@@ -2323,6 +3424,16 @@
         } else if (mode === "firebase-rest") {
           await withTimeout(restRequest("/customRules", "DELETE"), 5000, "금칙어 전체 삭제 시간 초과");
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          state.customRules = {};
+          state.customRulesRev = (state.customRulesRev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({
+            type: "SET_CUSTOM_RULES",
+            customRulesRev: state.customRulesRev,
+            customRules: {}
+          }, true);
+          notify();
         } else {
           writeDemoState(s => {
             s.customRules = {};
@@ -2333,9 +3444,22 @@
       function getActiveMembers(roomNum) {
         const room = state.rooms["room_" + roomNum];
         if (!room || !room.members) return [];
-        const now = Date.now();
+        const localNow = Date.now();
+        const serverNow = localNow + fbServerOffset;
+        const isFbMode = (mode === "firebase-sdk" || mode === "firebase-rest");
+
         return Object.entries(room.members)
-          .filter(([, m]) => m && (now - (m.lastSeen || 0) < MEMBER_TIMEOUT_MS))
+          .filter(([id, m]) => {
+            if (!m || !m.name) return false;
+            if (id === getClientId() && localMyMember && localMyMember.roomNum === roomNum) return true;
+            if (isFbMode) {
+              const byServerClock = Math.abs(serverNow - (Number(m.lastSeen) || 0)) < MEMBER_TIMEOUT_MS;
+              const obs = observedFbHeartbeats.get(`${roomNum}:${id}`);
+              const byObservedChange = Boolean(obs && (localNow - obs.localSeenAt < MEMBER_TIMEOUT_MS));
+              return byServerClock || byObservedChange;
+            }
+            return (localNow - (Number(m.lastSeen) || 0)) < MEMBER_TIMEOUT_MS;
+          })
           .map(([id, m]) => ({ id, ...m }))
           .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
       }
@@ -2345,7 +3469,10 @@
         if (!room || !room.messages) return [];
         return Object.entries(room.messages)
           .map(([id, m]) => ({ id, ...m }))
-          .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+          .sort((a, b) => {
+            if (a.seq && b.seq && a.seq !== b.seq) return a.seq - b.seq;
+            return (a.timestamp || 0) - (b.timestamp || 0);
+          });
       }
 
       function getBlockedLogs(roomNum) {
@@ -2357,8 +3484,14 @@
       }
 
       async function joinMember(roomNum, clientId, name) {
-        const payload = { name, joinedAt: Date.now(), lastSeen: Date.now() };
+        localMyMember = { roomNum, clientId, name, joinedOrder: Date.now() };
+        SafeStorage.setSession(SESSION_KEYS.LAST_MEMBER, JSON.stringify({ cid: clientId, roomNum }));
+
         if (mode === "firebase-sdk" && fbDb) {
+          const svTs = (window.firebase && window.firebase.database && window.firebase.database.ServerValue)
+            ? window.firebase.database.ServerValue.TIMESTAMP
+            : (Date.now() + fbServerOffset);
+          const payload = { name, joinedAt: svTs, lastSeen: svTs };
           const ref = fbDb.ref(`bm_app/rooms/room_${roomNum}/members/${clientId}`);
           try {
             await withTimeout(ref.set(payload), 4500, "SDK_TIMEOUT");
@@ -2366,25 +3499,72 @@
           } catch (err) {
             if (String(err && err.message) === "SDK_TIMEOUT" && activeFbUrl) {
               await activateRestMode();
-              await withTimeout(restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "PUT", payload), 5000, "서버 입장 응답 시간 초과");
+              const restRes = await withTimeout(
+                restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "PUT", {
+                  name,
+                  joinedAt: { ".sv": "timestamp" },
+                  lastSeen: { ".sv": "timestamp" }
+                }),
+                5000,
+                "서버 입장 응답 시간 초과"
+              );
+              if (restRes && typeof restRes.lastSeen === "number") {
+                fbServerOffset = restRes.lastSeen - Date.now();
+              }
               await pollRestState();
             } else {
               throw err;
             }
           }
         } else if (mode === "firebase-rest") {
-          await withTimeout(restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "PUT", payload), 5000, "서버 입장 응답 시간 초과");
+          const restRes = await withTimeout(
+            restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "PUT", {
+              name,
+              joinedAt: { ".sv": "timestamp" },
+              lastSeen: { ".sv": "timestamp" }
+            }),
+            5000,
+            "서버 입장 응답 시간 초과"
+          );
+          if (restRes && typeof restRes.lastSeen === "number") {
+            fbServerOffset = restRes.lastSeen - Date.now();
+          }
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          for (let i = 1; i <= ROOM_COUNT; i++) {
+            if (i !== roomNum) delete state.rooms["room_" + i].members[clientId];
+          }
+          sendMyPresenceOverMesh("join");
+          requestMeshSync();
+          persistMeshCache();
+          notify();
         } else {
+          const payload = { name, joinedAt: Date.now(), lastSeen: Date.now() };
           writeDemoState(s => { s.rooms["room_" + roomNum].members[clientId] = payload; });
         }
       }
 
       async function heartbeatMember(roomNum, clientId, name) {
+        if (localMyMember && localMyMember.clientId === clientId) {
+          localMyMember.roomNum = roomNum;
+          localMyMember.name = name;
+        }
         if (mode === "firebase-sdk" && fbDb) {
-          await fbDb.ref(`bm_app/rooms/room_${roomNum}/members/${clientId}`).update({ name, lastSeen: Date.now() });
+          const svTs = (window.firebase && window.firebase.database && window.firebase.database.ServerValue)
+            ? window.firebase.database.ServerValue.TIMESTAMP
+            : (Date.now() + fbServerOffset);
+          await fbDb.ref(`bm_app/rooms/room_${roomNum}/members/${clientId}`).update({ name, lastSeen: svTs });
         } else if (mode === "firebase-rest") {
-          await restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "PATCH", { name, lastSeen: Date.now() }).catch(() => {});
+          const res = await restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "PATCH", {
+            name,
+            lastSeen: { ".sv": "timestamp" }
+          }).catch(() => null);
+          if (res && typeof res.lastSeen === "number") {
+            fbServerOffset = res.lastSeen - Date.now();
+          }
+        } else if (mode === "mqtt-mesh") {
+          sendMyPresenceOverMesh("hb");
+          persistMeshCache();
         } else {
           writeDemoState(s => {
             const m = s.rooms["room_" + roomNum].members[clientId];
@@ -2394,17 +3574,39 @@
       }
 
       async function leaveMember(roomNum, clientId) {
+        if (localMyMember && localMyMember.clientId === clientId) {
+          localMyMember = null;
+          SafeStorage.removeSession(SESSION_KEYS.LAST_MEMBER);
+        }
         if (mode === "firebase-sdk" && fbDb) {
-          await fbDb.ref(`bm_app/rooms/room_${roomNum}/members/${clientId}`).remove();
+          await fbDb.ref(`bm_app/rooms/room_${roomNum}/members/${clientId}`).remove().catch(() => {});
         } else if (mode === "firebase-rest") {
           await restRequest(`/rooms/room_${roomNum}/members/${clientId}`, "DELETE").catch(() => {});
+        } else if (mode === "mqtt-mesh") {
+          if (state.rooms["room_" + roomNum]) {
+            delete state.rooms["room_" + roomNum].members[clientId];
+          }
+          publishMeshEvent({ type: "LEAVE", roomNum, clientId });
+          persistMeshCache();
+          notify();
         } else {
           writeDemoState(s => { delete s.rooms["room_" + roomNum].members[clientId]; });
         }
       }
 
       async function addMessage(roomNum, sender, text) {
-        const msg = { roomNum, sender, text, timestamp: Date.now() };
+        const room = state.rooms["room_" + roomNum];
+        const maxSeq = Object.values((room && room.messages) || {}).reduce((mx, m) => Math.max(mx, Number(m && m.seq) || 0), 0);
+        const msg = {
+          roomNum,
+          sender,
+          senderId: getClientId(),
+          text,
+          seq: maxSeq + 1,
+          clearEpoch: (room && room.clearRev) || 0,
+          timestamp: Date.now()
+        };
+
         if (mode === "firebase-sdk" && fbDb) {
           try {
             await withTimeout(fbDb.ref(`bm_app/rooms/room_${roomNum}/messages`).push(msg), 4500, "SDK_TIMEOUT");
@@ -2420,6 +3622,12 @@
         } else if (mode === "firebase-rest") {
           await withTimeout(restRequest(`/rooms/room_${roomNum}/messages`, "POST", msg), 5000, "메시지 전송 시간 초과");
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          const id = "m_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(4));
+          room.messages[id] = msg;
+          persistMeshCache();
+          publishMeshEvent({ type: "CHAT_MSG", roomNum, id, msg }, true);
+          notify();
         } else {
           const id = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           writeDemoState(s => { s.rooms["room_" + roomNum].messages[id] = msg; });
@@ -2427,7 +3635,14 @@
       }
 
       async function logBlockedAttempt(roomNum, sender, text, categories) {
-        const log = { sender, text, categories, timestamp: Date.now() };
+        const room = state.rooms["room_" + roomNum];
+        const log = {
+          sender,
+          text,
+          categories,
+          clearEpoch: (room && room.clearRev) || 0,
+          timestamp: Date.now()
+        };
         if (mode === "firebase-sdk" && fbDb) {
           const roomRef = fbDb.ref(`bm_app/rooms/room_${roomNum}`);
           await roomRef.child("blockedLogs").push(log);
@@ -2437,6 +3652,13 @@
           const nextCount = (state.rooms["room_" + roomNum].blockedCount || 0) + 1;
           await restRequest(`/rooms/room_${roomNum}/blockedCount`, "PUT", nextCount);
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          const id = "b_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(4));
+          room.blockedLogs[id] = log;
+          room.blockedCount = Object.keys(room.blockedLogs).length;
+          persistMeshCache();
+          publishMeshEvent({ type: "BLOCKED_LOG", roomNum, id, log }, true);
+          notify();
         } else {
           const id = "b_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           writeDemoState(s => {
@@ -2454,6 +3676,12 @@
         } else if (mode === "firebase-rest") {
           await restRequest("/settings", "PATCH", { topic });
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          state.settings.topic = topic;
+          state.settings.rev = (state.settings.rev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({ type: "SET_SETTINGS", rev: state.settings.rev, topic }, true);
+          notify();
         } else {
           writeDemoState(s => { s.settings.topic = topic; });
         }
@@ -2466,6 +3694,12 @@
         } else if (mode === "firebase-rest") {
           await restRequest("/settings", "PATCH", { globalNotice: notice });
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          state.settings.globalNotice = notice;
+          state.settings.rev = (state.settings.rev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({ type: "SET_SETTINGS", rev: state.settings.rev, globalNotice: notice }, true);
+          notify();
         } else {
           writeDemoState(s => { s.settings.globalNotice = notice; });
         }
@@ -2483,6 +3717,18 @@
             await restRequest(`/rooms/room_${i}`, "PATCH", { locked });
           }
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          const nextRev = (state.settings.rev || 0) + 1;
+          state.settings.globalLocked = locked;
+          state.settings.rev = nextRev;
+          for (let i = 1; i <= ROOM_COUNT; i++) {
+            const r = state.rooms["room_" + i];
+            r.locked = locked;
+            r.metaRev = Math.max(r.metaRev || 0, nextRev);
+          }
+          persistMeshCache();
+          publishMeshEvent({ type: "SET_SETTINGS", rev: nextRev, globalLocked: locked }, true);
+          notify();
         } else {
           writeDemoState(s => {
             s.settings.globalLocked = locked;
@@ -2498,6 +3744,13 @@
         } else if (mode === "firebase-rest") {
           await restRequest(`/rooms/room_${roomNum}`, "PATCH", { locked });
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          const room = state.rooms["room_" + roomNum];
+          room.locked = locked;
+          room.metaRev = (room.metaRev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({ type: "SET_ROOM_META", roomNum, metaRev: room.metaRev, locked }, true);
+          notify();
         } else {
           writeDemoState(s => { s.rooms["room_" + roomNum].locked = locked; });
         }
@@ -2510,6 +3763,13 @@
         } else if (mode === "firebase-rest") {
           await restRequest(`/rooms/room_${roomNum}`, "PATCH", { notice });
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          const room = state.rooms["room_" + roomNum];
+          room.notice = notice;
+          room.metaRev = (room.metaRev || 0) + 1;
+          persistMeshCache();
+          publishMeshEvent({ type: "SET_ROOM_META", roomNum, metaRev: room.metaRev, notice }, true);
+          notify();
         } else {
           writeDemoState(s => { s.rooms["room_" + roomNum].notice = notice; });
         }
@@ -2526,6 +3786,15 @@
           await restRequest(`/rooms/room_${roomNum}/blockedLogs`, "DELETE");
           await restRequest(`/rooms/room_${roomNum}/blockedCount`, "PUT", 0);
           await pollRestState();
+        } else if (mode === "mqtt-mesh") {
+          const room = state.rooms["room_" + roomNum];
+          room.clearRev = (room.clearRev || 0) + 1;
+          room.messages = {};
+          room.blockedLogs = {};
+          room.blockedCount = 0;
+          persistMeshCache();
+          publishMeshEvent({ type: "CLEAR_ROOM", roomNum, clearRev: room.clearRev }, true);
+          notify();
         } else {
           writeDemoState(s => {
             s.rooms["room_" + roomNum].messages = {};
@@ -2538,13 +3807,24 @@
       async function pingAiRelay() {
         if (!isTeacherAuthenticated()) return;
         const hasKey = Boolean((SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim());
-        const ts = hasKey ? Date.now() : 0;
         if (mode === "firebase-sdk" && fbDb) {
+          const ts = hasKey
+            ? ((window.firebase && window.firebase.database && window.firebase.database.ServerValue)
+              ? window.firebase.database.ServerValue.TIMESTAMP
+              : (Date.now() + fbServerOffset))
+            : 0;
           await fbDb.ref("bm_app/settings/aiRelayLastSeen").set(ts);
         } else if (mode === "firebase-rest") {
-          await restRequest("/settings", "PATCH", { aiRelayLastSeen: ts }).catch(() => {});
+          await restRequest("/settings", "PATCH", {
+            aiRelayLastSeen: hasKey ? { ".sv": "timestamp" } : 0
+          }).catch(() => {});
+        } else if (mode === "mqtt-mesh") {
+          localAiRelaySeenAt = hasKey ? Date.now() : 0;
+          state.settings.aiRelayLastSeen = localAiRelaySeenAt;
+          publishMeshEvent({ type: "AI_PING", active: hasKey });
+          notify();
         } else {
-          writeDemoState(s => { s.settings.aiRelayLastSeen = ts; });
+          writeDemoState(s => { s.settings.aiRelayLastSeen = hasKey ? Date.now() : 0; });
         }
       }
 
@@ -2555,22 +3835,27 @@
           aiQueueRef.on("child_added", async (snap) => {
             const req = snap.val();
             if (!req || req.status !== "pending") return;
-            if (Date.now() - (req.createdAt || 0) > 20000) {
+            if ((Date.now() + fbServerOffset) - (req.createdAt || 0) > 20000) {
               snap.ref.remove();
               return;
             }
             const hasKey = Boolean((SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim());
             if (!hasKey) return;
             const result = await callGeminiGatekeeper(req.text, req.localResult || { allowed: true, categories: [] }, getCustomRules());
-            await snap.ref.update({ status: "done", result: result || null, answeredAt: Date.now() });
+            await snap.ref.update({ status: "done", result: result || null, answeredAt: Date.now() + fbServerOffset });
             setTimeout(() => snap.ref.remove(), 12000);
           });
         }
       }
 
       function isAiRelayOnline() {
-        const last = state.settings.aiRelayLastSeen || 0;
-        return (Date.now() - last) < 25000;
+        if (mode === "mqtt-mesh") {
+          return localAiRelaySeenAt > 0 && (Date.now() - localAiRelaySeenAt) < 25000;
+        }
+        const last = Number(state.settings.aiRelayLastSeen) || 0;
+        if (!last) return false;
+        const refNow = (mode === "firebase-sdk" || mode === "firebase-rest") ? (Date.now() + fbServerOffset) : Date.now();
+        return Math.abs(refNow - last) < 25000;
       }
 
       async function requestAiCheckViaRelay(text, localResult) {
@@ -2582,7 +3867,7 @@
             text,
             localResult: { allowed: localResult.allowed, categories: localResult.categories },
             status: "pending",
-            createdAt: Date.now()
+            createdAt: Date.now() + fbServerOffset
           });
           return await new Promise((resolve) => {
             let finished = false;
@@ -2606,7 +3891,7 @@
               text,
               localResult: { allowed: localResult.allowed, categories: localResult.categories },
               status: "pending",
-              createdAt: Date.now()
+              createdAt: { ".sv": "timestamp" }
             });
             const reqId = pushed && pushed.name;
             if (!reqId) return null;
@@ -2624,12 +3909,24 @@
           } catch {
             return null;
           }
+        } else if (mode === "mqtt-mesh") {
+          const reqId = "ai_" + Date.now().toString(36) + "_" + bytesToHex(randomBytes(4));
+          return await new Promise((resolve) => {
+            const timer = setTimeout(() => { pendingAiResolvers.delete(reqId); resolve(null); }, 6800);
+            pendingAiResolvers.set(reqId, (res) => { clearTimeout(timer); resolve(res); });
+            publishMeshEvent({
+              type: "AI_REQ",
+              reqId,
+              text,
+              localResult: { allowed: localResult.allowed, categories: localResult.categories }
+            });
+          });
         } else if (bc) {
           const reqId = "ai_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           return await new Promise((resolve) => {
-            const timer = setTimeout(() => { pendingDemoAiResolvers.delete(reqId); resolve(null); }, 6500);
-            pendingDemoAiResolvers.set(reqId, (res) => { clearTimeout(timer); resolve(res); });
-            try { bc.postMessage({ type: "AI_REQ", reqId, text, localResult }); } catch { clearTimeout(timer); resolve(null); }
+            const timer = setTimeout(() => { pendingAiResolvers.delete(reqId); resolve(null); }, 6500);
+            pendingAiResolvers.set(reqId, (res) => { clearTimeout(timer); resolve(res); });
+            try { bc.postMessage({ bcType: "DEMO_AI_REQ", reqId, text, localResult }); } catch { clearTimeout(timer); resolve(null); }
           });
         }
         return null;
@@ -2637,6 +3934,8 @@
 
       return {
         init, waitUntilReady, getIsInitializing, getMode, getState, subscribe,
+        isMeshOnline, getConnectedMeshCount, reconnectTransportIfNeeded,
+        requestMeshSync, cleanupReloadGhostIfUnclaimed, getCurrentClassCode,
         getCustomRules, addCustomRule, removeCustomRule, clearAllCustomRules,
         getActiveMembers, getSortedMessages, getBlockedLogs,
         joinMember, heartbeatMember, leaveMember,
@@ -2656,9 +3955,15 @@
     const paramRoomRaw = parseInt(urlParams.get("room"), 10);
     const paramRoom = (paramRoomRaw >= 1 && paramRoomRaw <= ROOM_COUNT) ? paramRoomRaw : null;
     const paramDb = urlParams.get("db");
+    const paramClass = urlParams.get("class");
 
     if (paramDb && isValidFirebaseUrl(paramDb)) {
       SafeStorage.setLocal(STORAGE_KEYS.FIREBASE_URL, normalizeFirebaseUrl(paramDb));
+    }
+    if (paramClass !== null) {
+      const cleanParamClass = normalizeClassCode(paramClass);
+      if (cleanParamClass) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, cleanParamClass);
+      else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
     }
 
     let currentView = "entry";
@@ -2695,11 +4000,69 @@
       const base = window.location.origin + window.location.pathname;
       const params = new URLSearchParams();
       params.set("room", String(roomNum));
+      const classCode = DataStore.getCurrentClassCode();
+      if (classCode) {
+        params.set("class", classCode);
+      }
       const fbUrl = normalizeFirebaseUrl(SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL));
       if (isValidFirebaseUrl(fbUrl)) {
         params.set("db", fbUrl);
       }
       return `${base}?${params.toString()}`;
+    }
+
+    function getConnectionStatusLabels() {
+      const m = DataStore.getMode();
+      const cls = DataStore.getCurrentClassCode();
+      const clsSuffix = cls ? ` · 학급코드 [${cls}]` : "";
+      const clsShort = cls ? ` [${cls}]` : "";
+
+      if (DataStore.getIsInitializing()) {
+        return {
+          entry: `🔄 실시간 모둠 서버에 연결하고 있어요...${clsSuffix}`,
+          studentChip: "🔄 서버 연결 중",
+          teacherClass: "sys-pill rest",
+          teacherText: `🔄 실시간 모둠 서버 연결 확인 중...${clsSuffix}`
+        };
+      }
+      if (m === "firebase-sdk") {
+        return {
+          entry: "🟢 전용 학급 서버(Firebase) 실시간 연결됨",
+          studentChip: "🟢 실시간 연결됨",
+          teacherClass: "sys-pill online",
+          teacherText: "🟢 전용 Firebase 실시간 동기화 연결됨"
+        };
+      }
+      if (m === "firebase-rest") {
+        return {
+          entry: "🔵 전용 학급 서버 연결됨 (학교 방화벽 호환 모드)",
+          studentChip: "🔵 실시간 연결됨",
+          teacherClass: "sys-pill rest",
+          teacherText: "🔵 전용 Firebase REST 실시간 폴링 중 (방화벽 우회)"
+        };
+      }
+      if (m === "mqtt-mesh") {
+        if (DataStore.isMeshOnline()) {
+          return {
+            entry: `🟢 실시간 다기기 서버 연결됨${clsSuffix}`,
+            studentChip: `🟢 실시간 연결됨${clsShort}`,
+            teacherClass: "sys-pill online",
+            teacherText: `🟢 실시간 다기기 자동 동기화 연결됨${clsSuffix}`
+          };
+        }
+        return {
+          entry: `🔄 실시간 다기기 서버 재연결 시도 중...${clsSuffix}`,
+          studentChip: "🔄 재연결 중",
+          teacherClass: "sys-pill rest",
+          teacherText: `🔄 실시간 다기기 서버 재연결 시도 중...${clsSuffix}`
+        };
+      }
+      return {
+        entry: "🟡 오프라인 로컬 모드 (인터넷 연결을 확인해 주세요)",
+        studentChip: "🟡 오프라인 모드",
+        teacherClass: "sys-pill demo",
+        teacherText: "🟡 오프라인 로컬 모드 (네트워크 연결 확인 필요)"
+      };
     }
 
     /* =========================================================================
@@ -2709,11 +4072,8 @@
       document.getElementById("entry-topic-text").textContent = state.settings.topic || DEFAULT_TOPIC;
 
       const connEl = document.getElementById("entry-conn-status");
-      const m = DataStore.getMode();
-      if (DataStore.getIsInitializing()) connEl.textContent = "🔄 학급 서버 연결 확인 중...";
-      else if (m === "firebase-sdk") connEl.textContent = "🟢 실시간 학급 서버 연결됨";
-      else if (m === "firebase-rest") connEl.textContent = "🔵 실시간 학급 서버 연결됨 (학교 방화벽 호환 모드)";
-      else connEl.textContent = "🟡 로컬 데모 모드 (같은 기기 테스트용)";
+      const connLabels = getConnectionStatusLabels();
+      connEl.textContent = connLabels.entry;
 
       if (paramRoom) {
         document.getElementById("entry-room-selector-wrap").classList.add("hidden");
@@ -2741,6 +4101,12 @@
             className: "room-select-count" + (isFull ? " full" : ""),
             text: isFull ? `${members.length}/${MAX_MEMBERS_PER_ROOM}명 (정원 가득)` : `${members.length}/${MAX_MEMBERS_PER_ROOM}명 접속 중`
           }));
+          if (members.length > 0) {
+            btn.appendChild(createEl("div", {
+              text: members.map(mem => mem.name).join(", "),
+              attrs: { style: "font-size:11px;color:#1d4ed8;font-weight:600;word-break:keep-all;" }
+            }));
+          }
           btn.addEventListener("click", () => {
             selectedEntryRoom = i;
             renderEntryView(DataStore.getState());
@@ -2756,9 +4122,12 @@
       const members = DataStore.getActiveMembers(activeStudentRoom);
       const messages = DataStore.getSortedMessages(activeStudentRoom);
       const isLocked = Boolean(state.settings.globalLocked || room.locked);
+      const connLabels = getConnectionStatusLabels();
 
       document.getElementById("student-room-pill").textContent = `${activeStudentRoom}모둠`;
       document.getElementById("student-my-name").textContent = activeStudentName;
+      const connChip = document.getElementById("student-conn-chip");
+      if (connChip) connChip.textContent = connLabels.studentChip;
       document.getElementById("student-count-chip").textContent = `${members.length}/${MAX_MEMBERS_PER_ROOM}명 접속 중`;
       document.getElementById("student-topic-text").textContent = state.settings.topic || DEFAULT_TOPIC;
 
@@ -2806,7 +4175,7 @@
         msgArea.appendChild(empty);
       } else {
         messages.forEach(msg => {
-          const isMine = msg.sender === activeStudentName;
+          const isMine = msg.senderId ? (msg.senderId === getClientId()) : (msg.sender === activeStudentName);
           const row = createEl("div", { className: "msg-row " + (isMine ? "mine" : "other") });
           if (!isMine) {
             row.appendChild(createEl("div", { className: "msg-sender", text: msg.sender }));
@@ -2872,17 +4241,9 @@
       if (!isTeacherAuthenticated()) return;
 
       const connPill = document.getElementById("teacher-conn-pill");
-      const m = DataStore.getMode();
-      if (m === "firebase-sdk") {
-        connPill.className = "sys-pill online";
-        connPill.textContent = "🟢 Firebase 실시간 동기화 연결됨";
-      } else if (m === "firebase-rest") {
-        connPill.className = "sys-pill rest";
-        connPill.textContent = "🔵 Firebase REST 실시간 폴링 중 (CDN 차단 우회)";
-      } else {
-        connPill.className = "sys-pill demo";
-        connPill.textContent = "🟡 로컬 데모 모드 (환경 설정에서 Firebase 연동 가능)";
-      }
+      const connLabels = getConnectionStatusLabels();
+      connPill.className = connLabels.teacherClass;
+      connPill.textContent = connLabels.teacherText;
 
       const aiPill = document.getElementById("teacher-ai-pill");
       const hasGemini = Boolean((SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "").trim());
@@ -3059,13 +4420,6 @@
       }
 
       const roomNum = selectedEntryRoom;
-      const activeMembers = DataStore.getActiveMembers(roomNum);
-      const alreadyIn = activeMembers.some(m => m.id === getClientId() || m.name === name);
-      if (activeMembers.length >= MAX_MEMBERS_PER_ROOM && !alreadyIn) {
-        showToast(`${roomNum}모둠에 이미 ${MAX_MEMBERS_PER_ROOM}명이 모두 입장해 있어요! 모둠 번호를 확인해 주세요.`, 3500);
-        return;
-      }
-
       isEnteringRoom = true;
       enterBtn.disabled = true;
       clearEl(enterBtn);
@@ -3073,7 +4427,16 @@
       enterBtn.appendChild(document.createTextNode("채팅방 입장 중..."));
 
       try {
+        // 초기화 완료를 먼저 대기한 뒤 정원을 확인하여 초기 레이스 컨디션 방지
         await DataStore.waitUntilReady();
+
+        const activeMembers = DataStore.getActiveMembers(roomNum);
+        const alreadyIn = activeMembers.some(m => m.id === getClientId() || m.name === name);
+        if (activeMembers.length >= MAX_MEMBERS_PER_ROOM && !alreadyIn) {
+          showToast(`${roomNum}모둠에 이미 ${MAX_MEMBERS_PER_ROOM}명이 모두 입장해 있어요! 모둠 번호를 확인해 주세요.`, 3500);
+          return;
+        }
+
         await DataStore.joinMember(roomNum, getClientId(), name);
 
         activeStudentRoom = roomNum;
@@ -3377,6 +4740,7 @@
       switchView("teacher");
       DataStore.startTeacherAiRelayListener();
       DataStore.pingAiRelay();
+      DataStore.requestMeshSync();
       clearInterval(teacherRelayTimer);
       teacherRelayTimer = setInterval(() => {
         if (isTeacherAuthenticated()) DataStore.pingAiRelay();
@@ -3394,10 +4758,15 @@
       });
       document.getElementById("btn-go-teacher").addEventListener("click", () => {
         const base = window.location.origin + window.location.pathname;
-        window.location.href = `${base}?role=teacher`;
+        const params = new URLSearchParams();
+        params.set("role", "teacher");
+        const cls = DataStore.getCurrentClassCode();
+        if (cls) params.set("class", cls);
+        window.location.href = `${base}?${params.toString()}`;
       });
 
       document.getElementById("btn-open-student-db-modal").addEventListener("click", () => {
+        document.getElementById("student-class-code-input").value = DataStore.getCurrentClassCode();
         document.getElementById("student-db-url-input").value = SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL) || "";
         document.getElementById("modal-student-db").classList.remove("hidden");
       });
@@ -3405,21 +4774,30 @@
         document.getElementById("modal-student-db").classList.add("hidden");
       });
       document.getElementById("btn-save-student-db").addEventListener("click", async () => {
+        const classCode = normalizeClassCode(document.getElementById("student-class-code-input").value);
         const url = normalizeFirebaseUrl(document.getElementById("student-db-url-input").value);
-        if (!isValidFirebaseUrl(url)) {
-          showToast("올바른 Firebase Realtime Database URL을 입력해 주세요.");
+        if (url && !isValidFirebaseUrl(url)) {
+          showToast("Firebase URL을 입력할 경우 올바른 Realtime Database 주소를 입력해 주세요. (기본 연결은 비워 두세요)");
           return;
         }
-        SafeStorage.setLocal(STORAGE_KEYS.FIREBASE_URL, url);
+        if (classCode) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, classCode);
+        else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+
+        if (url) SafeStorage.setLocal(STORAGE_KEYS.FIREBASE_URL, url);
+        else SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
+
         document.getElementById("modal-student-db").classList.add("hidden");
-        showToast("학급 서버 연결을 시도하고 있습니다...");
+        showToast("실시간 학급 채널에 연결하고 있습니다...");
         await DataStore.init(url);
       });
       document.getElementById("btn-clear-student-db").addEventListener("click", async () => {
         SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
-        await DataStore.init("");
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        document.getElementById("student-class-code-input").value = "";
+        document.getElementById("student-db-url-input").value = "";
         document.getElementById("modal-student-db").classList.add("hidden");
-        showToast("로컬 데모 모드로 전환했습니다.");
+        showToast("기본 실시간 다기기 자동 연결로 초기화하고 있습니다...");
+        await DataStore.init("");
       });
 
       document.getElementById("btn-leave-room").addEventListener("click", leaveStudentRoom);
@@ -3463,7 +4841,9 @@
         if (e.key === "Enter") doTeacherLogin();
       });
       document.getElementById("btn-back-to-lobby").addEventListener("click", () => {
-        window.location.href = window.location.origin + window.location.pathname;
+        const base = window.location.origin + window.location.pathname;
+        const cls = DataStore.getCurrentClassCode();
+        window.location.href = cls ? `${base}?class=${encodeURIComponent(cls)}` : base;
       });
 
       document.getElementById("btn-teacher-logout").addEventListener("click", () => {
@@ -3524,6 +4904,7 @@
 
       document.getElementById("btn-open-settings").addEventListener("click", () => {
         if (!isTeacherAuthenticated()) return;
+        document.getElementById("cfg-class-code").value = DataStore.getCurrentClassCode();
         document.getElementById("cfg-firebase-url").value = SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL) || "";
         document.getElementById("cfg-gemini-key").value = SafeStorage.getLocal(STORAGE_KEYS.GEMINI_KEY) || "";
         document.getElementById("cfg-gemini-model").value = SafeStorage.getLocal(STORAGE_KEYS.GEMINI_MODEL) || "gemini-2.5-flash";
@@ -3537,27 +4918,34 @@
 
       document.getElementById("btn-reset-demo-mode").addEventListener("click", async () => {
         SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        document.getElementById("cfg-class-code").value = "";
         document.getElementById("cfg-firebase-url").value = "";
         await DataStore.init("");
         await DataStore.pingAiRelay();
-        showToast("로컬 데모 모드로 전환했습니다.");
+        renderTeacherDashboard(DataStore.getState());
+        showToast("기본 실시간 다기기 자동 연결로 초기화했습니다.");
       });
 
       document.getElementById("btn-save-settings").addEventListener("click", async () => {
         if (!isTeacherAuthenticated()) return;
+        const classCode = normalizeClassCode(document.getElementById("cfg-class-code").value);
         const fbUrl = normalizeFirebaseUrl(document.getElementById("cfg-firebase-url").value);
         const geminiKey = document.getElementById("cfg-gemini-key").value.trim();
         const geminiModel = document.getElementById("cfg-gemini-model").value;
         const newPw = document.getElementById("cfg-new-pw").value.trim();
 
         if (fbUrl && !isValidFirebaseUrl(fbUrl)) {
-          showToast("Firebase Realtime Database URL 형식이 올바르지 않습니다.");
+          showToast("Firebase Realtime Database URL 형식이 올바르지 않습니다. (기본 연결은 비워 두세요)");
           return;
         }
         if (newPw && newPw.length < 4) {
           showToast("새 비밀번호는 4자 이상으로 설정해 주세요.");
           return;
         }
+
+        if (classCode) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, classCode);
+        else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
 
         if (fbUrl) SafeStorage.setLocal(STORAGE_KEYS.FIREBASE_URL, fbUrl);
         else SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
@@ -3588,9 +4976,22 @@
       document.getElementById("btn-close-blocked").addEventListener("click", closeBlocked);
       document.getElementById("btn-ok-blocked").addEventListener("click", closeBlocked);
 
-      window.addEventListener("beforeunload", () => {
+      const handlePageExit = () => {
         if (activeStudentRoom) DataStore.leaveMember(activeStudentRoom, getClientId());
-      });
+      };
+      window.addEventListener("pagehide", handlePageExit);
+      window.addEventListener("beforeunload", handlePageExit);
+
+      const handleWakeOrFocus = () => {
+        if (document.visibilityState && document.visibilityState !== "visible") return;
+        DataStore.reconnectTransportIfNeeded();
+        if (activeStudentRoom) {
+          DataStore.heartbeatMember(activeStudentRoom, getClientId(), activeStudentName);
+        }
+      };
+      document.addEventListener("visibilitychange", handleWakeOrFocus);
+      window.addEventListener("focus", handleWakeOrFocus);
+      window.addEventListener("online", handleWakeOrFocus);
     }
 
     async function bootstrap() {
@@ -3620,6 +5021,7 @@
 
       const savedFbUrl = normalizeFirebaseUrl(SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL));
       await DataStore.init(savedFbUrl);
+      DataStore.cleanupReloadGhostIfUnclaimed();
       if (currentView === "teacher" && isTeacherAuthenticated()) {
         DataStore.startTeacherAiRelayListener();
         DataStore.pingAiRelay();
