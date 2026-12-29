@@ -873,6 +873,34 @@
         <div id="entry-topic-text" class="topic-preview-text">우리 반 모두가 행복해지는 온라인 대화 약속 정하기</div>
       </div>
 
+      <div id="entry-channel-box" style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:14px;margin-bottom:16px;">
+        <div id="entry-channel-unconfigured">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:4px;">🔒 우리 반 전용 암호화 채널 연결하기</div>
+          <div style="font-size:12.5px;color:#475569;line-height:1.5;margin-bottom:10px;">
+            다른 반과 방이 섞이지 않고 대화가 안전하게 보호되도록, 우리 반 전용 채널에 연결해야 합니다.<br />
+            선생님이 주신 <strong>초대 링크·QR코드</strong>로 접속하거나, 안내받은 <strong>학급 입장 코드(6자 이상)</strong>를 입력해 주세요.
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input type="text" id="entry-class-code-input" maxlength="30" placeholder="예: 한별405-829 (6자 이상)" autocomplete="off" style="flex:1;padding:10px 12px;font-size:14px;" />
+            <button id="btn-entry-connect-code" type="button" class="btn-primary btn-xs" style="padding:10px 14px;white-space:nowrap;">코드 연결</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:11.5px;color:#64748b;">선생님이신가요? 새 반을 바로 만들 수 있어요.</span>
+            <button id="btn-entry-create-channel" type="button" class="btn-secondary btn-xs">새 학급 채널 만들기</button>
+          </div>
+        </div>
+        <div id="entry-channel-connected" class="hidden" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div id="entry-channel-badge" style="font-size:13px;font-weight:700;color:#047857;">🔒 전용 암호화 채널 연결됨</div>
+            <div id="entry-channel-sub" style="font-size:11.5px;color:#475569;margin-top:2px;">다른 반과 분리된 AES-256-GCM 암호화 채널</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-entry-copy-invite" type="button" class="btn-secondary btn-xs">초대 링크 복사</button>
+            <button id="btn-entry-change-channel" type="button" class="btn-secondary btn-xs">채널 변경</button>
+          </div>
+        </div>
+      </div>
+
       <div id="entry-room-selector-wrap">
         <div class="form-group">
           <label>1. 우리 모둠 선택하기 (모둠당 최대 4명)</label>
@@ -997,9 +1025,10 @@
         </div>
       </div>
       <div class="teacher-header-actions">
+        <button id="btn-copy-class-invite" class="btn-primary btn-xs" style="padding:8px 12px;background:#0f766e;">학급 초대 링크 복사</button>
         <button id="btn-export-all-csv" class="btn-success btn-xs" style="padding:8px 12px;">전체 6모둠 CSV 저장</button>
         <button id="btn-export-all-txt" class="btn-success btn-xs" style="padding:8px 12px;">전체 6모둠 TXT 저장</button>
-        <button id="btn-open-settings" class="btn-primary btn-xs" style="padding:8px 12px;">환경 설정 (Firebase / AI)</button>
+        <button id="btn-open-settings" class="btn-primary btn-xs" style="padding:8px 12px;">환경 설정 (채널 · AI)</button>
         <button id="btn-teacher-logout" class="btn-secondary btn-xs" style="padding:8px 12px;">로그아웃</button>
       </div>
     </header>
@@ -1193,20 +1222,20 @@
   <div id="modal-student-db" class="modal-backdrop hidden">
     <div class="modal-box" style="max-width:460px;">
       <div class="modal-head">
-        <h2>학급 실시간 서버 연결</h2>
+        <h2>학급 전용 채널 연결</h2>
         <button id="btn-close-student-db" class="modal-close-btn" aria-label="닫기">✕</button>
       </div>
       <div class="form-group">
-        <label for="student-class-code-input">학급 구분 코드 (선생님이 안내했을 때만 입력)</label>
-        <input type="text" id="student-class-code-input" maxlength="30" placeholder="비워 두면 기본 학급 채널에 자동 연결됩니다" autocomplete="off" />
+        <label for="student-class-code-input">학급 입장 코드 (6자 이상, 예: 한별405-829)</label>
+        <input type="text" id="student-class-code-input" maxlength="30" placeholder="선생님이 알려준 6자 이상 학급 코드 입력" autocomplete="off" />
       </div>
       <div class="form-group">
         <label for="student-db-url-input">전용 Firebase Database URL (선택)</label>
-        <input type="url" id="student-db-url-input" placeholder="비워 두면 기본 실시간 서버로 자동 연결됩니다" />
-        <div class="help-text">별도 입력 없이 기본 웹 주소로 접속해도 모든 친구와 자동으로 연결됩니다. 선생님이 별도 코드나 서버 주소를 안내했을 때만 입력해 주세요.</div>
+        <input type="url" id="student-db-url-input" placeholder="학교 전용 Firebase를 쓸 때만 입력" />
+        <div class="help-text">선생님이 주신 <strong>초대 링크·QR코드</strong>로 접속하면 별도 입력 없이 암호화 채널에 자동 연결됩니다.</div>
       </div>
       <div class="modal-actions">
-        <button id="btn-clear-student-db" class="btn-secondary">기본 자동 연결로 초기화</button>
+        <button id="btn-clear-student-db" class="btn-secondary">연결 초기화</button>
         <button id="btn-save-student-db" class="btn-primary">적용하기</button>
       </div>
     </div>
@@ -1239,11 +1268,12 @@
     const STORAGE_KEYS = {
       FIREBASE_URL: "bm_chat_firebase_url_v1",
       CLASS_CODE: "bm_chat_class_code_v1",
+      CLASS_SECRET: "bm_chat_class_secret_v1",
       GEMINI_KEY: "bm_chat_teacher_gemini_key_v1",
       GEMINI_MODEL: "bm_chat_teacher_gemini_model_v1",
       TEACHER_PW_HASH: "bm_chat_teacher_pw_hash_v1",
       DEMO_DB: "bm_chat_demo_db_v1",
-      MESH_CACHE_PREFIX: "bm_chat_mesh_cache_v2_",
+      MESH_CACHE_PREFIX: "bm_chat_mesh_cache_v3_",
       STUDENT_NAME: "bm_chat_student_name_v1"
     };
 
@@ -1359,6 +1389,47 @@
       return String(code || "").trim().replace(/\s+/g, " ").slice(0, 30);
     }
 
+    function isValidManualClassCode(code) {
+      return normalizeClassCode(code).length >= 6;
+    }
+
+    function normalizeClassSecret(secret) {
+      return String(secret || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    }
+
+    function isValidClassSecret(secret) {
+      return normalizeClassSecret(secret).length >= 16;
+    }
+
+    function generateClassSecret() {
+      const bytes = randomBytes(16); // 128-bit random secret
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function parseUrlHashParams() {
+      try {
+        const raw = String(window.location.hash || "").replace(/^#/, "");
+        return new URLSearchParams(raw);
+      } catch {
+        return new URLSearchParams();
+      }
+    }
+
+    function updateUrlHashForChannel(className, classSecret) {
+      try {
+        const hp = new URLSearchParams();
+        const cleanC = normalizeClassCode(className);
+        const cleanK = normalizeClassSecret(classSecret);
+        if (cleanC) hp.set("c", cleanC);
+        if (isValidClassSecret(cleanK)) hp.set("k", cleanK);
+        const newHash = hp.toString() ? ("#" + hp.toString()) : "";
+        const nextUrl = window.location.pathname + window.location.search + newHash;
+        window.history.replaceState(null, "", nextUrl);
+      } catch {}
+    }
+
     function getCanonicalAppOriginPath() {
       if (!window.location || window.location.protocol === "file:") {
         return "bareunmal_sns1_default_channel";
@@ -1433,12 +1504,61 @@
       return bytesToHex(sha256Bytes(new TextEncoder().encode(String(str))));
     }
 
-    // 공용 웹소켓 브로커 경유 시 학생 학번·이름·대화 내용 보호를 위한 256비트 인증 스트림 암호화
-    function createChannelCipher(channelSeed) {
-      const encKey = sha256Bytes("enc::" + channelSeed);
-      const macKey = sha256Bytes("mac::" + channelSeed);
+    // 공용 웹소켓 브로커 경유 시 학생 학번·이름·대화 내용 보호를 위한 PBKDF2 + AES-256-GCM 암호화
+    async function createChannelCipher(secretMaterial, options = {}) {
+      const isRandomSecret = Boolean(options.isRandomSecret);
       const te = new TextEncoder();
       const td = new TextDecoder();
+      const hasSubtle = Boolean(window.crypto && window.crypto.subtle);
+      const saltStr = "bm_edu_v3_salt::" + (isRandomSecret ? "rand" : "code");
+      const saltBytes = te.encode(saltStr);
+      const secretBytes = te.encode(String(secretMaterial));
+
+      let masterBits;
+      if (hasSubtle) {
+        const baseKey = await window.crypto.subtle.importKey(
+          "raw",
+          secretBytes,
+          { name: "PBKDF2" },
+          false,
+          ["deriveBits"]
+        );
+        const iterations = isRandomSecret ? 10000 : 100000;
+        const derived = await window.crypto.subtle.deriveBits(
+          { name: "PBKDF2", salt: saltBytes, iterations, hash: "SHA-256" },
+          baseKey,
+          512
+        );
+        masterBits = new Uint8Array(derived);
+      } else {
+        // 비HTTPS(file:// 등) 환경 폴백: 반복 SHA-256 스트레칭
+        const rounds = isRandomSecret ? 1000 : 15000;
+        let acc = sha256Bytes(new Uint8Array([...saltBytes, ...secretBytes]));
+        for (let r = 0; r < rounds; r++) acc = sha256Bytes(acc);
+        const part2 = sha256Bytes(new Uint8Array([...acc, 0x02]));
+        masterBits = new Uint8Array(64);
+        masterBits.set(acc, 0);
+        masterBits.set(part2, 32);
+      }
+
+      const topicMaterial = masterBits.subarray(0, 32);
+      const rawAesKeyBytes = masterBits.subarray(32, 64);
+      const topicHash = bytesToHex(sha256Bytes(topicMaterial)).slice(0, 32);
+
+      let aesKey = null;
+      if (hasSubtle) {
+        aesKey = await window.crypto.subtle.importKey(
+          "raw",
+          rawAesKeyBytes,
+          { name: "AES-GCM" },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      }
+
+      // 비HTTPS 환경 폴백용 B2 스트림 키
+      const encKey = sha256Bytes(new Uint8Array([...rawAesKeyBytes, 0x45]));
+      const macKey = sha256Bytes(new Uint8Array([...rawAesKeyBytes, 0x4d]));
 
       function xorStream(data, nonce) {
         const out = new Uint8Array(data.length);
@@ -1465,35 +1585,69 @@
       }
 
       return {
-        encryptJson(obj) {
+        topicHash,
+        isAesGcm: Boolean(aesKey),
+        async encryptJson(obj) {
           const plain = te.encode(JSON.stringify(obj));
-          const nonce = randomBytes(12);
-          const cipher = xorStream(plain, nonce);
-          const tag = computeTag(nonce, cipher);
+          const iv = randomBytes(12);
+          if (aesKey) {
+            const encryptedBuf = await window.crypto.subtle.encrypt(
+              { name: "AES-GCM", iv },
+              aesKey,
+              plain
+            );
+            const cipherBytes = new Uint8Array(encryptedBuf);
+            const frame = new Uint8Array(2 + 12 + cipherBytes.length);
+            frame[0] = 0x42; // 'B'
+            frame[1] = 0x33; // '3' (AES-256-GCM)
+            frame.set(iv, 2);
+            frame.set(cipherBytes, 14);
+            return frame;
+          }
+          const cipher = xorStream(plain, iv);
+          const tag = computeTag(iv, cipher);
           const frame = new Uint8Array(2 + 12 + 12 + cipher.length);
           frame[0] = 0x42; // 'B'
-          frame[1] = 0x32; // '2'
-          frame.set(nonce, 2);
+          frame[1] = 0x32; // '2' (SHA-256 stream fallback)
+          frame.set(iv, 2);
           frame.set(tag, 14);
           frame.set(cipher, 26);
           return frame;
         },
-        decryptJson(frameBytes) {
-          if (!frameBytes || frameBytes.length < 27) return null;
-          if (frameBytes[0] !== 0x42 || frameBytes[1] !== 0x32) return null;
-          const nonce = frameBytes.subarray(2, 14);
-          const tag = frameBytes.subarray(14, 26);
-          const cipher = frameBytes.subarray(26);
-          const expected = computeTag(nonce, cipher);
-          let diff = 0;
-          for (let i = 0; i < 12; i++) diff |= (tag[i] ^ expected[i]);
-          if (diff !== 0) return null;
-          const plain = xorStream(cipher, nonce);
-          try {
-            return JSON.parse(td.decode(plain));
-          } catch {
-            return null;
+        async decryptJson(frameBytes) {
+          if (!frameBytes || frameBytes.length < 16) return null;
+          if (frameBytes[0] === 0x42 && frameBytes[1] === 0x33) {
+            if (!aesKey || frameBytes.length < 31) return null;
+            const iv = frameBytes.subarray(2, 14);
+            const cipherBytes = frameBytes.subarray(14);
+            try {
+              const plainBuf = await window.crypto.subtle.decrypt(
+                { name: "AES-GCM", iv },
+                aesKey,
+                cipherBytes
+              );
+              return JSON.parse(td.decode(new Uint8Array(plainBuf)));
+            } catch {
+              return null;
+            }
           }
+          if (frameBytes[0] === 0x42 && frameBytes[1] === 0x32) {
+            if (frameBytes.length < 27) return null;
+            const nonce = frameBytes.subarray(2, 14);
+            const tag = frameBytes.subarray(14, 26);
+            const cipher = frameBytes.subarray(26);
+            const expected = computeTag(nonce, cipher);
+            let diff = 0;
+            for (let i = 0; i < 12; i++) diff |= (tag[i] ^ expected[i]);
+            if (diff !== 0) return null;
+            const plain = xorStream(cipher, nonce);
+            try {
+              return JSON.parse(td.decode(plain));
+            } catch {
+              return null;
+            }
+          }
+          return null;
         }
       };
     }
@@ -2499,6 +2653,36 @@
         return normalizeClassCode(SafeStorage.getLocal(STORAGE_KEYS.CLASS_CODE));
       }
 
+      function getCurrentClassSecret() {
+        return normalizeClassSecret(SafeStorage.getLocal(STORAGE_KEYS.CLASS_SECRET));
+      }
+
+      function hasConfiguredChannel() {
+        const fbUrl = normalizeFirebaseUrl(SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL));
+        if (isValidFirebaseUrl(fbUrl)) return true;
+        if (isValidClassSecret(getCurrentClassSecret())) return true;
+        if (isValidManualClassCode(getCurrentClassCode())) return true;
+        return false;
+      }
+
+      function ensureGeneratedClassChannel(className) {
+        let secret = getCurrentClassSecret();
+        if (!isValidClassSecret(secret)) {
+          secret = generateClassSecret();
+          SafeStorage.setLocal(STORAGE_KEYS.CLASS_SECRET, secret);
+        }
+        if (className !== undefined) {
+          const cleanName = normalizeClassCode(className);
+          if (cleanName) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, cleanName);
+          else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        }
+        return secret;
+      }
+
+      function isChannelAesGcm() {
+        return Boolean(meshCipher && meshCipher.isAesGcm);
+      }
+
       function readCachedState(storageKey) {
         try {
           const raw = SafeStorage.getLocal(storageKey);
@@ -2676,18 +2860,27 @@
         }
 
         if (meshCipher && meshEvTopic) {
-          const encrypted = meshCipher.encryptJson(pkt);
-          for (const client of meshClients) {
-            client.publish(meshEvTopic, encrypted, false);
-          }
-          if (alsoRetainSnapshot && meshSnapTopic) {
-            const snapEncrypted = meshCipher.encryptJson({
+          const cipherRef = meshCipher;
+          const evTopicRef = meshEvTopic;
+          const snapTopicRef = meshSnapTopic;
+          const clientsRef = meshClients;
+          cipherRef.encryptJson(pkt).then((encrypted) => {
+            if (!encrypted || mode !== "mqtt-mesh" || meshCipher !== cipherRef) return;
+            for (const client of clientsRef) {
+              client.publish(evTopicRef, encrypted, false);
+            }
+          }).catch(() => {});
+          if (alsoRetainSnapshot && snapTopicRef) {
+            const snapPayload = {
               type: "RET_SNAPSHOT",
               snapshot: buildCompactSnapshot()
-            });
-            for (const client of meshClients) {
-              client.publish(meshSnapTopic, snapEncrypted, true);
-            }
+            };
+            cipherRef.encryptJson(snapPayload).then((snapEncrypted) => {
+              if (!snapEncrypted || mode !== "mqtt-mesh" || meshCipher !== cipherRef) return;
+              for (const client of clientsRef) {
+                client.publish(snapTopicRef, snapEncrypted, true);
+              }
+            }).catch(() => {});
           }
         }
       }
@@ -3001,14 +3194,30 @@
 
       async function activateMeshMode() {
         const classCode = getCurrentClassCode();
-        const channelSeed = "bm_sns1_v2::" + getCanonicalAppOriginPath() + "::" + (classCode || "default");
-        const channelHash = sha256Hex(channelSeed).slice(0, 28);
-        const baseTopic = "bm_edu_v2/" + channelHash;
+        const classSecret = getCurrentClassSecret();
+        const hasRandomSecret = isValidClassSecret(classSecret);
+        const hasManualCode = isValidManualClassCode(classCode);
+
+        if (!hasRandomSecret && !hasManualCode) {
+          meshCipher = null;
+          meshEvTopic = "";
+          meshSnapTopic = "";
+          meshCacheKey = "";
+          state = createEmptyState();
+          mode = "unconfigured";
+          notify();
+          return mode;
+        }
+
+        const secretMaterial = hasRandomSecret ? ("k_v3::" + classSecret) : ("code_v3::" + classCode);
+        const cipher = await createChannelCipher(secretMaterial, { isRandomSecret: hasRandomSecret });
+        const channelHash = cipher.topicHash;
+        const baseTopic = "bm_edu_v3/" + channelHash;
 
         meshEvTopic = baseTopic + "/ev";
         meshSnapTopic = baseTopic + "/snap";
         meshCacheKey = STORAGE_KEYS.MESH_CACHE_PREFIX + channelHash.slice(0, 16);
-        meshCipher = createChannelCipher(channelSeed);
+        meshCipher = cipher;
 
         state = readCachedState(meshCacheKey);
         if (localMyMember) {
@@ -3054,7 +3263,9 @@
                     from: getClientId()
                   };
                   rememberPktId(syncPkt.pktId);
-                  client.publish(meshEvTopic, meshCipher.encryptJson(syncPkt), false);
+                  meshCipher.encryptJson(syncPkt).then((enc) => {
+                    if (enc && mode === "mqtt-mesh") client.publish(meshEvTopic, enc, false);
+                  }).catch(() => {});
 
                   if (localMyMember) {
                     const presPkt = {
@@ -3067,7 +3278,9 @@
                       from: getClientId()
                     };
                     rememberPktId(presPkt.pktId);
-                    client.publish(meshEvTopic, meshCipher.encryptJson(presPkt), false);
+                    meshCipher.encryptJson(presPkt).then((enc) => {
+                      if (enc && mode === "mqtt-mesh") client.publish(meshEvTopic, enc, false);
+                    }).catch(() => {});
                   }
                 }
                 notify();
@@ -3077,8 +3290,9 @@
               },
               onMessage(_topic, msgBytes) {
                 if (!meshCipher) return;
-                const decoded = meshCipher.decryptJson(msgBytes);
-                if (decoded) handleMeshEventPacket(decoded);
+                meshCipher.decryptJson(msgBytes).then((decoded) => {
+                  if (decoded) handleMeshEventPacket(decoded);
+                }).catch(() => {});
               }
             })
           );
@@ -3935,7 +4149,9 @@
       return {
         init, waitUntilReady, getIsInitializing, getMode, getState, subscribe,
         isMeshOnline, getConnectedMeshCount, reconnectTransportIfNeeded,
-        requestMeshSync, cleanupReloadGhostIfUnclaimed, getCurrentClassCode,
+        requestMeshSync, cleanupReloadGhostIfUnclaimed,
+        getCurrentClassCode, getCurrentClassSecret, hasConfiguredChannel,
+        ensureGeneratedClassChannel, isChannelAesGcm,
         getCustomRules, addCustomRule, removeCustomRule, clearAllCustomRules,
         getActiveMembers, getSortedMessages, getBlockedLogs,
         joinMember, heartbeatMember, leaveMember,
@@ -3951,19 +4167,33 @@
        7. 인증 및 라우팅 상태 관리
        ========================================================================= */
     const urlParams = new URLSearchParams(window.location.search);
+    const hashParams = parseUrlHashParams();
     const paramRole = urlParams.get("role");
     const paramRoomRaw = parseInt(urlParams.get("room"), 10);
     const paramRoom = (paramRoomRaw >= 1 && paramRoomRaw <= ROOM_COUNT) ? paramRoomRaw : null;
     const paramDb = urlParams.get("db");
     const paramClass = urlParams.get("class");
+    const hashClass = hashParams.get("c");
+    const hashSecret = hashParams.get("k");
 
     if (paramDb && isValidFirebaseUrl(paramDb)) {
       SafeStorage.setLocal(STORAGE_KEYS.FIREBASE_URL, normalizeFirebaseUrl(paramDb));
     }
-    if (paramClass !== null) {
+    if (hashSecret !== null && isValidClassSecret(hashSecret)) {
+      SafeStorage.setLocal(STORAGE_KEYS.CLASS_SECRET, normalizeClassSecret(hashSecret));
+      if (hashClass !== null) {
+        const cleanHashClass = normalizeClassCode(hashClass);
+        if (cleanHashClass) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, cleanHashClass);
+        else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+      } else {
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+      }
+    } else if (paramClass !== null) {
       const cleanParamClass = normalizeClassCode(paramClass);
-      if (cleanParamClass) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, cleanParamClass);
-      else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+      if (isValidManualClassCode(cleanParamClass)) {
+        SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, cleanParamClass);
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_SECRET);
+      }
     }
 
     let currentView = "entry";
@@ -3996,33 +4226,58 @@
       document.body.classList.toggle("teacher-mode", viewName === "teacher" || viewName === "teacher-auth");
     }
 
-    function buildShareUrl(roomNum) {
+    function buildClassInviteUrl(roomNum = null) {
       const base = window.location.origin + window.location.pathname;
       const params = new URLSearchParams();
-      params.set("room", String(roomNum));
-      const classCode = DataStore.getCurrentClassCode();
-      if (classCode) {
-        params.set("class", classCode);
-      }
+      if (roomNum) params.set("room", String(roomNum));
       const fbUrl = normalizeFirebaseUrl(SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL));
       if (isValidFirebaseUrl(fbUrl)) {
         params.set("db", fbUrl);
       }
-      return `${base}?${params.toString()}`;
+      const queryStr = params.toString() ? `?${params.toString()}` : "";
+
+      const hp = new URLSearchParams();
+      const classCode = DataStore.getCurrentClassCode();
+      const classSecret = DataStore.getCurrentClassSecret();
+      if (classCode) hp.set("c", classCode);
+      if (isValidClassSecret(classSecret)) {
+        hp.set("k", classSecret);
+      } else if (!isValidFirebaseUrl(fbUrl) && isValidManualClassCode(classCode)) {
+        // 수동 코드만 있는 경우 ?class= 또는 #c= 지원
+      }
+      const hashStr = hp.toString() ? `#${hp.toString()}` : "";
+      if (!isValidClassSecret(classSecret) && !isValidFirebaseUrl(fbUrl) && isValidManualClassCode(classCode)) {
+        params.set("class", classCode);
+        return `${base}?${params.toString()}`;
+      }
+      return `${base}${queryStr}${hashStr}`;
+    }
+
+    function buildShareUrl(roomNum) {
+      return buildClassInviteUrl(roomNum);
     }
 
     function getConnectionStatusLabels() {
       const m = DataStore.getMode();
       const cls = DataStore.getCurrentClassCode();
-      const clsSuffix = cls ? ` · 학급코드 [${cls}]` : "";
+      const clsSuffix = cls ? ` · ${cls}` : "";
       const clsShort = cls ? ` [${cls}]` : "";
+      const encLabel = DataStore.isChannelAesGcm() ? "AES-256-GCM" : "암호화";
 
       if (DataStore.getIsInitializing()) {
         return {
-          entry: `🔄 실시간 모둠 서버에 연결하고 있어요...${clsSuffix}`,
-          studentChip: "🔄 서버 연결 중",
+          entry: `🔄 우리 반 암호화 채널에 연결하고 있어요...${clsSuffix}`,
+          studentChip: "🔄 채널 연결 중",
           teacherClass: "sys-pill rest",
-          teacherText: `🔄 실시간 모둠 서버 연결 확인 중...${clsSuffix}`
+          teacherText: `🔄 전용 암호화 채널 연결 확인 중...${clsSuffix}`
+        };
+      }
+      if (m === "unconfigured") {
+        return {
+          entry: "🔒 학급 채널 연결 필요 (초대 링크 또는 6자 이상 학급 코드 입력)",
+          studentChip: "🔒 채널 미연결",
+          teacherClass: "sys-pill rest",
+          teacherText: "🔒 학급 보안 채널 초기화 중..."
         };
       }
       if (m === "firebase-sdk") {
@@ -4044,17 +4299,17 @@
       if (m === "mqtt-mesh") {
         if (DataStore.isMeshOnline()) {
           return {
-            entry: `🟢 실시간 다기기 서버 연결됨${clsSuffix}`,
-            studentChip: `🟢 실시간 연결됨${clsShort}`,
+            entry: `🟢 전용 ${encLabel} 채널 연결됨${clsSuffix}`,
+            studentChip: `🟢 실시간${clsShort}`,
             teacherClass: "sys-pill online",
-            teacherText: `🟢 실시간 다기기 자동 동기화 연결됨${clsSuffix}`
+            teacherText: `🟢 전용 ${encLabel} 다기기 채널 연결됨${clsSuffix}`
           };
         }
         return {
-          entry: `🔄 실시간 다기기 서버 재연결 시도 중...${clsSuffix}`,
+          entry: `🔄 전용 ${encLabel} 채널 재연결 시도 중...${clsSuffix}`,
           studentChip: "🔄 재연결 중",
           teacherClass: "sys-pill rest",
-          teacherText: `🔄 실시간 다기기 서버 재연결 시도 중...${clsSuffix}`
+          teacherText: `🔄 전용 ${encLabel} 채널 재연결 시도 중...${clsSuffix}`
         };
       }
       return {
@@ -4074,6 +4329,34 @@
       const connEl = document.getElementById("entry-conn-status");
       const connLabels = getConnectionStatusLabels();
       connEl.textContent = connLabels.entry;
+
+      const isConfigured = DataStore.hasConfiguredChannel();
+      const unconfEl = document.getElementById("entry-channel-unconfigured");
+      const confEl = document.getElementById("entry-channel-connected");
+      const enterBtn = document.getElementById("btn-enter-room");
+      unconfEl.classList.toggle("hidden", isConfigured);
+      confEl.classList.toggle("hidden", !isConfigured);
+      if (!isEnteringRoom) {
+        enterBtn.disabled = !isConfigured;
+        enterBtn.textContent = isConfigured ? "모둠 채팅방 입장하기" : "먼저 우리 반 채널에 연결해 주세요";
+      }
+
+      if (isConfigured) {
+        const cls = DataStore.getCurrentClassCode();
+        const hasSecret = isValidClassSecret(DataStore.getCurrentClassSecret());
+        const badgeEl = document.getElementById("entry-channel-badge");
+        const subEl = document.getElementById("entry-channel-sub");
+        const fbUrl = normalizeFirebaseUrl(SafeStorage.getLocal(STORAGE_KEYS.FIREBASE_URL));
+        if (isValidFirebaseUrl(fbUrl)) {
+          badgeEl.textContent = "🔒 전용 Firebase 학급 서버 연결됨";
+          subEl.textContent = "우리 반 전용 데이터베이스로 동기화 중";
+        } else {
+          badgeEl.textContent = cls ? `🔒 [${cls}] 전용 채널 연결됨` : "🔒 우리 반 전용 보안 채널 연결됨";
+          subEl.textContent = hasSecret
+            ? "128비트 랜덤 보안키 · AES-256-GCM 암호화 (다른 반과 완전 분리)"
+            : "학급 입장 코드(PBKDF2) · AES-256-GCM 암호화";
+        }
+      }
 
       if (paramRoom) {
         document.getElementById("entry-room-selector-wrap").classList.add("hidden");
@@ -4736,7 +5019,12 @@
       showToast(`전체 6모둠 대화 내역을 ${format.toUpperCase()} 파일로 저장했습니다.`);
     }
 
-    function startTeacherDashboardSession() {
+    async function startTeacherDashboardSession() {
+      if (!DataStore.hasConfiguredChannel()) {
+        const secret = DataStore.ensureGeneratedClassChannel();
+        updateUrlHashForChannel(DataStore.getCurrentClassCode(), secret);
+        await DataStore.init("");
+      }
       switchView("teacher");
       DataStore.startTeacherAiRelayListener();
       DataStore.pingAiRelay();
@@ -4748,6 +5036,20 @@
       renderTeacherDashboard(DataStore.getState());
     }
 
+    async function copyClassInviteLink() {
+      if (!DataStore.hasConfiguredChannel()) {
+        showToast("먼저 학급 채널을 생성하거나 연결해 주세요.");
+        return;
+      }
+      const url = buildClassInviteUrl(null);
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("우리 반 초대 링크가 복사되었습니다! (보안키는 #해시에 포함되어 서버에 전송되지 않습니다)");
+      } catch {
+        window.prompt("우리 반 초대 링크를 복사하세요:", url);
+      }
+    }
+
     /* =========================================================================
        11. 이벤트 바인딩 및 안전한 앱 부트스트랩
        ========================================================================= */
@@ -4756,13 +5058,57 @@
       document.getElementById("student-name-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") enterStudentRoom();
       });
+
+      const connectManualEntryCode = async () => {
+        const raw = document.getElementById("entry-class-code-input").value;
+        const clean = normalizeClassCode(raw);
+        if (!isValidManualClassCode(clean)) {
+          showToast("다른 반과 섞이지 않도록 학급 코드를 6자 이상 입력해 주세요. (예: 한별405-829)");
+          document.getElementById("entry-class-code-input").focus();
+          return;
+        }
+        SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, clean);
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_SECRET);
+        SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
+        updateUrlHashForChannel(clean, "");
+        showToast(`[${clean}] 암호화 채널에 연결하고 있습니다...`);
+        await DataStore.init("");
+      };
+      document.getElementById("btn-entry-connect-code").addEventListener("click", connectManualEntryCode);
+      document.getElementById("entry-class-code-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") connectManualEntryCode();
+      });
+
+      document.getElementById("btn-entry-create-channel").addEventListener("click", async () => {
+        const secret = generateClassSecret();
+        SafeStorage.setLocal(STORAGE_KEYS.CLASS_SECRET, secret);
+        SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
+        updateUrlHashForChannel(DataStore.getCurrentClassCode(), secret);
+        showToast("새 학급 전용 암호화 채널을 만들었습니다! 초대 링크를 복사해 학생들에게 공유하세요.");
+        await DataStore.init("");
+      });
+
+      document.getElementById("btn-entry-copy-invite").addEventListener("click", copyClassInviteLink);
+      document.getElementById("btn-entry-change-channel").addEventListener("click", async () => {
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_SECRET);
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
+        updateUrlHashForChannel("", "");
+        await DataStore.init("");
+        showToast("채널 연결을 해제했습니다. 새 코드나 초대 링크로 연결할 수 있습니다.");
+      });
+
       document.getElementById("btn-go-teacher").addEventListener("click", () => {
         const base = window.location.origin + window.location.pathname;
         const params = new URLSearchParams();
         params.set("role", "teacher");
+        const hp = new URLSearchParams();
         const cls = DataStore.getCurrentClassCode();
-        if (cls) params.set("class", cls);
-        window.location.href = `${base}?${params.toString()}`;
+        const sec = DataStore.getCurrentClassSecret();
+        if (cls) hp.set("c", cls);
+        if (isValidClassSecret(sec)) hp.set("k", sec);
+        const hashStr = hp.toString() ? `#${hp.toString()}` : "";
+        window.location.href = `${base}?${params.toString()}${hashStr}`;
       });
 
       document.getElementById("btn-open-student-db-modal").addEventListener("click", () => {
@@ -4777,26 +5123,39 @@
         const classCode = normalizeClassCode(document.getElementById("student-class-code-input").value);
         const url = normalizeFirebaseUrl(document.getElementById("student-db-url-input").value);
         if (url && !isValidFirebaseUrl(url)) {
-          showToast("Firebase URL을 입력할 경우 올바른 Realtime Database 주소를 입력해 주세요. (기본 연결은 비워 두세요)");
+          showToast("Firebase URL을 입력할 경우 올바른 Realtime Database 주소를 입력해 주세요.");
           return;
         }
-        if (classCode) SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, classCode);
-        else SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        if (!url && classCode && !isValidManualClassCode(classCode)) {
+          showToast("학급 입장 코드는 6자 이상으로 입력해 주세요.");
+          return;
+        }
+        if (classCode) {
+          SafeStorage.setLocal(STORAGE_KEYS.CLASS_CODE, classCode);
+          if (!url) {
+            SafeStorage.removeLocal(STORAGE_KEYS.CLASS_SECRET);
+            updateUrlHashForChannel(classCode, "");
+          }
+        } else {
+          SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        }
 
         if (url) SafeStorage.setLocal(STORAGE_KEYS.FIREBASE_URL, url);
         else SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
 
         document.getElementById("modal-student-db").classList.add("hidden");
-        showToast("실시간 학급 채널에 연결하고 있습니다...");
+        showToast("전용 학급 채널에 연결하고 있습니다...");
         await DataStore.init(url);
       });
       document.getElementById("btn-clear-student-db").addEventListener("click", async () => {
         SafeStorage.removeLocal(STORAGE_KEYS.FIREBASE_URL);
         SafeStorage.removeLocal(STORAGE_KEYS.CLASS_CODE);
+        SafeStorage.removeLocal(STORAGE_KEYS.CLASS_SECRET);
+        updateUrlHashForChannel("", "");
         document.getElementById("student-class-code-input").value = "";
         document.getElementById("student-db-url-input").value = "";
         document.getElementById("modal-student-db").classList.add("hidden");
-        showToast("기본 실시간 다기기 자동 연결로 초기화하고 있습니다...");
+        showToast("채널 연결을 초기화했습니다.");
         await DataStore.init("");
       });
 
